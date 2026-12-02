@@ -121,3 +121,8 @@ STATIC_URL = 'static/'
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Redirect unauthenticated @login_required views to the login route,
+# and send users to their role-aware profile after logging in.
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "profile"

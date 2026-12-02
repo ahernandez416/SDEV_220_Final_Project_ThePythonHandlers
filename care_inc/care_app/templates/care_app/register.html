@@ -1,0 +1,145 @@
+{% extends "care_app/base.html" %}
+
+{% block title %}Create Account | Care Inc.{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <h1>Create Your Care Inc. Account</h1>
+    <p>Choose whether you are registering as a Parent looking for care or a Babysitter offering care.</p>
+  </div>
+
+  <div class="card">
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+
+      <div class="form-group">
+        <label>{{ form.role.label }}</label>
+        {{ form.role }}
+        {{ form.role.errors }}
+      </div>
+
+      <div class="form-group">
+        <label for="{{ form.username.id_for_label }}">Username</label>
+        {{ form.username }}
+        {{ form.username.errors }}
+      </div>
+
+      <div class="form-group">
+        <label for="{{ form.email.id_for_label }}">Email</label>
+        {{ form.email }}
+        {{ form.email.errors }}
+      </div>
+
+      <div class="form-group">
+        <label for="{{ form.first_name.id_for_label }}">First Name</label>
+        {{ form.first_name }}
+      </div>
+
+      <div class="form-group">
+        <label for="{{ form.last_name.id_for_label }}">Last Name</label>
+        {{ form.last_name }}
+      </div>
+
+      <div class="form-group">
+        <label for="{{ form.phone_number.id_for_label }}">Phone Number</label>
+        {{ form.phone_number }}
+      </div>
+
+      <div class="form-group">
+        <label for="{{ form.city.id_for_label }}">City</label>
+        {{ form.city }}
+        {{ form.city.errors }}
+      </div>
+
+      <div class="form-group">
+        <label for="{{ form.state.id_for_label }}">State</label>
+        {{ form.state }}
+        {{ form.state.errors }}
+      </div>
+
+      <div class="form-group">
+        <label for="{{ form.postal_code.id_for_label }}">Postal / ZIP Code</label>
+        {{ form.postal_code }}
+        {{ form.postal_code.errors }}
+      </div>
+
+      <div class="form-group">
+        <label for="{{ form.bio.id_for_label }}">Bio</label>
+        {{ form.bio }}
+      </div>
+
+      <fieldset class="card" id="parent-fields">
+        <legend><strong>Parent Details</strong></legend>
+        <div class="form-group">
+          <label for="{{ form.children_count.id_for_label }}">Number of Children</label>
+          {{ form.children_count }}
+          {{ form.children_count.errors }}
+        </div>
+        <div class="form-group">
+          <label for="{{ form.preferred_qualifications.id_for_label }}">Preferred Qualifications (comma-separated)</label>
+          {{ form.preferred_qualifications }}
+        </div>
+        <div class="form-group">
+          <label for="{{ form.care_notes.id_for_label }}">Care Notes</label>
+          {{ form.care_notes }}
+        </div>
+      </fieldset>
+
+      <fieldset class="card" id="babysitter-fields">
+        <legend><strong>Babysitter Details</strong></legend>
+        <div class="form-group">
+          <label for="{{ form.years_experience.id_for_label }}">Years of Experience</label>
+          {{ form.years_experience }}
+        </div>
+        <div class="form-group">
+          <label for="{{ form.hourly_rate.id_for_label }}">Hourly Rate ($)</label>
+          {{ form.hourly_rate }}
+          {{ form.hourly_rate.errors }}
+        </div>
+        <div class="form-group">
+          <label for="{{ form.qualifications_csv.id_for_label }}">Qualifications / Certifications (comma-separated)</label>
+          {{ form.qualifications_csv }}
+        </div>
+        <div class="form-group">
+          <label for="{{ form.availability_json.id_for_label }}">Weekly Availability (JSON)</label>
+          {{ form.availability_json }}
+        </div>
+      </fieldset>
+
+      <div class="form-group">
+        <label for="{{ form.password1.id_for_label }}">Password</label>
+        {{ form.password1 }}
+        {{ form.password1.errors }}
+      </div>
+
+      <div class="form-group">
+        <label for="{{ form.password2.id_for_label }}">Confirm Password</label>
+        {{ form.password2 }}
+        {{ form.password2.errors }}
+      </div>
+
+      <button type="submit" class="btn btn-primary">Register Account</button>
+    </form>
+  </div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (function () {
+    const roleInputs = document.querySelectorAll('input[name="role"]');
+    const parentBox = document.getElementById("parent-fields");
+    const sitterBox = document.getElementById("babysitter-fields");
+
+    function updateRoleSections() {
+      const selected = document.querySelector('input[name="role"]:checked');
+      const role = selected ? selected.value : "";
+      parentBox.style.display = role === "PARENT" ? "block" : "none";
+      sitterBox.style.display = role === "BABYSITTER" ? "block" : "none";
+    }
+
+    roleInputs.forEach((input) => input.addEventListener("change", updateRoleSections));
+    updateRoleSections();
+  })();
+</script>
+{% endblock %}

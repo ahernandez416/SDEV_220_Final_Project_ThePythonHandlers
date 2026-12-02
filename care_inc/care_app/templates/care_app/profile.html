@@ -1,0 +1,43 @@
+{% extends "care_app/base.html" %}
+
+{% block title %}My Profile | Care Inc.{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <h1>Account Profile</h1>
+    <p>
+      Role: <strong>{{ profile.get_role_display }}</strong> &bull;
+      Location: <strong>{{ profile.get_full_location }}</strong>
+    </p>
+  </div>
+
+  {% if parent_profile %}
+    <div class="card">
+      <h2>Parent Workspace</h2>
+      <p>Children count: <strong>{{ parent_profile.children_count }}</strong></p>
+      <p>Preferred qualifications: {{ parent_profile.get_preferred_qualifications_list|join:", "|default:"None specified" }}</p>
+      <h3>Suggested Local Babysitters ({{ suggested_sitters|length }})</h3>
+      <ul>
+        {% for item in suggested_sitters %}
+          <li>{{ item.sitter.profile.user.username }} &mdash; Score {{ item.match_score }} ({{ item.location_match }})</li>
+        {% empty %}
+          <li>No matching babysitters found in your area yet.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% elif sitter_profile %}
+    <div class="card">
+      <h2>Babysitter Workspace</h2>
+      <p>Experience: <strong>{{ sitter_profile.years_experience }} years</strong> &bull; Rate: <strong>${{ sitter_profile.hourly_rate }}/hr</strong></p>
+      <p>Qualifications: {{ sitter_profile.get_qualifications_list|join:", "|default:"None listed" }}</p>
+      <h3>Open Job Listings ({{ open_listings|length }})</h3>
+      <ul>
+        {% for job in open_listings %}
+          <li>{{ job.title }} ({{ job.care_date }}, {{ job.location_zip }})</li>
+        {% empty %}
+          <li>No open job listings right now.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+{% endblock %}

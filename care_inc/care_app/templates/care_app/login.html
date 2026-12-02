@@ -1,0 +1,32 @@
+{% extends "care_app/base.html" %}
+
+{% block title %}Log In | Care Inc.{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <h1>Log In to Care Inc.</h1>
+    <p>Sign in to access your parent or babysitter account.</p>
+  </div>
+
+  <div class="card">
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+
+      <div class="form-group">
+        <label for="{{ form.username.id_for_label }}">Username</label>
+        {{ form.username }}
+        {{ form.username.errors }}
+      </div>
+
+      <div class="form-group">
+        <label for="{{ form.password.id_for_label }}">Password</label>
+        {{ form.password }}
+        {{ form.password.errors }}
+      </div>
+
+      <button type="submit" class="btn btn-primary">Log In</button>
+      <a href="{% url 'register' %}" class="btn btn-secondary">Need an account? Sign Up</a>
+    </form>
+  </div>
+{% endblock %}
