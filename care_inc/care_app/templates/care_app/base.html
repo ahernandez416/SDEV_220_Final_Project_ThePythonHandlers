@@ -1,0 +1,62 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>{% block title %}Care Inc. | Babysitting &amp; Family Care{% endblock %}</title>
+        <link rel="stylesheet" href="{% static 'care_app/styles.css' %}">
+        {% block extra_head %}{% endblock %}
+    </head>
+    <body>
+        <header class="site-header">
+            <div class="container nav-bar">
+                <a class="brand" href="/">Care<span>Inc.</span></a>
+
+                <nav class="nav-links" aria-label="Primary Navigation">
+                    <a href="/">Home</a>
+                    <a href="/listings/">Job Listings</a>
+                    <a href="/sitters/">Sitters</a>
+                    <a href="/requests/">Care Requests</a>
+
+                    {% if user.is_authenticated %}
+                        <a href="/profile/">Profile</a>
+                        <span class="nav-user">Hi, {{ user.username }}</span>
+                        <form method="post" action="/accounts/logout/" style="display:inline;">
+                            {% csrf_token %}
+                            <button type="submit" class="btn-link-inline">Log Out</button>
+                        </form>
+                    {% else %}
+                        <a href="/accounts/login/">Log In</a>
+                        <a href="/accounts/register/" class="btn btn-primary">Sign Up</a>
+                    {% endif %}
+                </nav>
+            </div>
+        </header>
+
+        <main class="main-content">
+            <div class="container">
+                {% if messages %}
+                    <ul class="messages" aria-live="polite">
+                        {% for message in messages %}
+                            <li class="alert {% if message.tags %}alert-{{ message.tags }}{% endif %}">
+                                {{ message }}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+
+                {% block content %}{% endblock %}
+            </div>
+        </main>
+
+        <footer class="site-footer">
+            <div class="container footer-inner">
+                <span>Care Inc. &mdash; Connecting Families &amp; Trusted Babysitters</span>
+                <span>SDEV 220 &bull; ThePythonHandlers</span>
+            </div>
+        </footer>
+
+        {% block extra_scripts %}{% endblock %}
+    </body>
+</html>

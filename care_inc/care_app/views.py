@@ -1,3 +1,5 @@
 from django.shortcuts import render
 
-# Create your views here.
+
+def home_test(request):
+    return render(request, "care_app/home.html")
