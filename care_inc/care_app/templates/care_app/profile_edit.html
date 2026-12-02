@@ -1,0 +1,111 @@
+{% extends "care_app/base.html" %}
+
+{% block title %}Edit Profile | Care Inc.{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <h1>Edit Your Profile</h1>
+    <p>Account role: <strong>{{ profile.get_role_display }}</strong></p>
+  </div>
+
+  <div class="card">
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+
+      <div class="form-group">
+        <label for="{{ form.first_name.id_for_label }}">First Name</label>
+        {{ form.first_name }}
+      </div>
+
+      <div class="form-group">
+        <label for="{{ form.last_name.id_for_label }}">Last Name</label>
+        {{ form.last_name }}
+      </div>
+
+      <div class="form-group">
+        <label for="{{ form.email.id_for_label }}">Email</label>
+        {{ form.email }}
+        {{ form.email.errors }}
+      </div>
+
+      <div class="form-group">
+        <label for="{{ form.phone_number.id_for_label }}">Phone Number</label>
+        {{ form.phone_number }}
+      </div>
+
+      <div class="form-group">
+        <label for="{{ form.city.id_for_label }}">City</label>
+        {{ form.city }}
+        {{ form.city.errors }}
+      </div>
+
+      <div class="form-group">
+        <label for="{{ form.state.id_for_label }}">State</label>
+        {{ form.state }}
+        {{ form.state.errors }}
+      </div>
+
+      <div class="form-group">
+        <label for="{{ form.postal_code.id_for_label }}">Postal / ZIP Code</label>
+        {{ form.postal_code }}
+        {{ form.postal_code.errors }}
+      </div>
+
+      <div class="form-group">
+        <label for="{{ form.bio.id_for_label }}">Bio</label>
+        {{ form.bio }}
+      </div>
+
+      {% if parent_profile %}
+        <fieldset class="card">
+          <legend><strong>Parent Settings</strong></legend>
+          <div class="form-group">
+            <label for="{{ form.children_count.id_for_label }}">Number of Children</label>
+            {{ form.children_count }}
+            {{ form.children_count.errors }}
+          </div>
+          <div class="form-group">
+            <label for="{{ form.preferred_qualifications.id_for_label }}">Preferred Qualifications</label>
+            {{ form.preferred_qualifications }}
+          </div>
+          <div class="form-group">
+            <label for="{{ form.care_notes.id_for_label }}">Care Notes</label>
+            {{ form.care_notes }}
+          </div>
+        </fieldset>
+      {% endif %}
+
+      {% if sitter_profile %}
+        <fieldset class="card">
+          <legend><strong>Babysitter Settings</strong></legend>
+          <div class="form-group">
+            <label for="{{ form.years_experience.id_for_label }}">Years of Experience</label>
+            {{ form.years_experience }}
+          </div>
+          <div class="form-group">
+            <label for="{{ form.hourly_rate.id_for_label }}">Hourly Rate ($)</label>
+            {{ form.hourly_rate }}
+            {{ form.hourly_rate.errors }}
+          </div>
+          <div class="form-group">
+            <label for="{{ form.qualifications_csv.id_for_label }}">Qualifications / Certifications</label>
+            {{ form.qualifications_csv }}
+          </div>
+          <div class="form-group">
+            <label for="{{ form.availability_json.id_for_label }}">Weekly Availability (JSON)</label>
+            {{ form.availability_json }}
+          </div>
+          <div class="form-group">
+            <label for="{{ form.is_available.id_for_label }}">
+              {{ form.is_available }} Available for new care opportunities
+            </label>
+          </div>
+        </fieldset>
+      {% endif %}
+
+      <button type="submit" class="btn btn-primary">Save Changes</button>
+      <a href="{% url 'profile' %}" class="btn btn-secondary">Cancel</a>
+    </form>
+  </div>
+{% endblock %}

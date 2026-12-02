@@ -1,0 +1,31 @@
+{% extends "care_app/base.html" %}
+
+{% block title %}Delete Account | Care Inc.{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <h1>Delete Your Account</h1>
+    <p>This action permanently removes your login, profile, and associated records.</p>
+  </div>
+
+  <div class="card">
+    <p>
+      You are signed in as <strong>{{ user.username }}</strong>
+      {% if profile %}({{ profile.get_role_display }}){% endif %}.
+    </p>
+    <p>Deleting your account cannot be undone. Make sure you want to permanently remove this account before continuing.</p>
+
+    <form method="post">
+      {% csrf_token %}
+      <div class="form-group">
+        <label for="confirm_delete">
+          <input type="checkbox" id="confirm_delete" name="confirm_delete">
+          I understand this permanently deletes my account and profile data.
+        </label>
+      </div>
+
+      <button type="submit" class="btn btn-primary">Permanently Delete Account</button>
+      <a href="{% url 'profile' %}" class="btn btn-secondary">Keep Account</a>
+    </form>
+  </div>
+{% endblock %}

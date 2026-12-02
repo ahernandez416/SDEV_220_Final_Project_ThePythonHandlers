@@ -121,3 +121,134 @@ class CareUserRegistrationForm(UserCreationForm):
                     is_available=True,
                 )
         return user
+
+class ProfileUpdateForm(forms.Form):
+    first_name = forms.CharField(max_length=150, required=False)
+    last_name = forms.CharField(max_length=150, required=False)
+    email = forms.EmailField(required=True)
+
+    phone_number = forms.CharField(max_length=20, required=False)
+    city = forms.CharField(max_length=100, required=True)
+    state = forms.CharField(max_length=50, required=True)
+    postal_code = forms.CharField(max_length=15, required=True)
+    bio = forms.CharField(widget=forms.Textarea(attrs={"rows": 3}), required=False)
+
+    # Parent fields
+    children_count = forms.IntegerField(min_value=1, required=False)
+    care_notes = forms.CharField(
+        widget=forms.Textarea(attrs={"rows": 2}), required=False
+    )
+    preferred_qualifications = forms.CharField(max_length=255, required=False)
+
+    # Babysitter fields
+    years_experience = forms.IntegerField(min_value=0, required=False)
+    hourly_rate = forms.DecimalField(
+        max_digits=6, decimal_places=2, min_value=0, required=False
+    )
+    qualifications_csv = forms.CharField(max_length=255, required=False)
+    availability_json = forms.CharField(
+        widget=forms.Textarea(attrs={"rows": 2}), required=False
+    )
+    is_available = forms.BooleanField(required=False)
+
+    def __init__(self, *args, user: User, profile: UserProfile, **kwargs):
+        self.user = user
+        self.profile = profile
+        self.parent_profile = ParentProfile.objects.filter(profile=profile).first()
+        self.sitter_profile = BabysitterProfile.objects.filter(profile=profile).first()
+
+        if "initial" not in kwargs:
+            initial = {
+                "first_name": user.first_name,
+                "last_name": user.last_name,
+                "email": user.email,
+                "phone_number": profile.phone_number,
+                "city": profile.city,
+                "state": profile.state,
+                "postal_code": profile.postal_code,
+                "bio": profile.bio,
+            }
+            if self.parent_profile:
+                initial.update(
+                    {
+                        "children_count": self.parent_profile.children_count,
+                        "care_notes": self.parent_profile.care_notes,
+                        "preferred_qualifications": (
+                            self.parent_profile.preferred_qualifications
+                        ),
+                    }
+                )
+            if self.sitter_profile:
+                initial.update(
+                    {
+                        "years_experience": self.sitter_profile.years_experience,
+                        "hourly_rate": self.sitter_profile.hourly_rate,
+                        "qualifications_csv": self.sitter_profile.qualifications_csv,
+                        "availability_json": self.sitter_profile.availability_json,
+                        "is_available": self.sitter_profile.is_available,
+                    }
+                )
+            kwargs["initial"] = initial
+
+        super().__init__(*args, **kwargs)
+
+    def clean_postal_code(self) -> str:
+        postal = self.cleaned_data.get("postal_code", "").strip()
+        if len(postal) < 3:
+            raise forms.ValidationError("Enter a valid postal or ZIP code.")
+        return postal
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if self.parent_profile:
+            count = cleaned_data.get("children_count")
+            if count is None or count < 1:
+                self.add_error(
+                    "children_count", "Parents must have at least 1 child."
+                )
+        if self.sitter_profile:
+            rate = cleaned_data.get("hourly_rate")
+            if rate is None or rate <= 0:
+                self.add_error(
+                    "hourly_rate", "Hourly rate must be greater than $0.00."
+                )
+        return cleaned_data
+
+    def save(self) -> User:
+        self.user.first_name = self.cleaned_data.get("first_name", "").strip()
+        self.user.last_name = self.cleaned_data.get("last_name", "").strip()
+        self.user.email = self.cleaned_data["email"].strip()
+        self.user.save()
+
+        self.profile.phone_number = self.cleaned_data.get("phone_number", "").strip()
+        self.profile.city = self.cleaned_data["city"].strip()
+        self.profile.state = self.cleaned_data["state"].strip()
+        self.profile.postal_code = self.cleaned_data["postal_code"].strip()
+        self.profile.bio = self.cleaned_data.get("bio", "").strip()
+        self.profile.save()
+
+        if self.parent_profile:
+            self.parent_profile.children_count = self.cleaned_data["children_count"]
+            self.parent_profile.care_notes = self.cleaned_data.get(
+                "care_notes", ""
+            ).strip()
+            self.parent_profile.preferred_qualifications = self.cleaned_data.get(
+                "preferred_qualifications", ""
+            ).strip()
+            self.parent_profile.save()
+
+        if self.sitter_profile:
+            self.sitter_profile.years_experience = self.cleaned_data["years_experience"]
+            self.sitter_profile.hourly_rate = self.cleaned_data["hourly_rate"]
+            self.sitter_profile.qualifications_csv = self.cleaned_data.get(
+                "qualifications_csv", ""
+            ).strip()
+            self.sitter_profile.availability_json = (
+                self.cleaned_data.get("availability_json") or "{}"
+            ).strip()
+            self.sitter_profile.is_available = bool(
+                self.cleaned_data.get("is_available")
+            )
+            self.sitter_profile.save()
+
+        return self.user

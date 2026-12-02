@@ -1,11 +1,11 @@
 from django.contrib import messages
-from django.contrib.auth import login
+from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, LogoutView
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
-from .forms import CareUserRegistrationForm
-from .models import BabysitterProfile, JobListing, ParentProfile
+from .forms import CareUserRegistrationForm, ProfileUpdateForm
+from .models import BabysitterProfile, JobListing, ParentProfile, UserProfile
 
 
 class CareLoginView(LoginView):
@@ -69,6 +69,73 @@ def profile_view(request):
         ),
     }
     return render(request, "care_app/profile.html", context)
+
+@login_required
+def profile_update_view(request):
+    profile = get_object_or_404(UserProfile, user=request.user)
+    parent_profile = ParentProfile.objects.filter(profile=profile).first()
+    sitter_profile = BabysitterProfile.objects.filter(profile=profile).first()
+
+    if request.method == "POST":
+        form = ProfileUpdateForm(request.POST, user=request.user, profile=profile)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Your profile has been updated.")
+            return redirect("profile")
+    else:
+        form = ProfileUpdateForm(user=request.user, profile=profile)
+
+    return render(
+        request,
+        "care_app/profile_edit.html",
+        {
+            "form": form,
+            "profile": profile,
+            "parent_profile": parent_profile,
+            "sitter_profile": sitter_profile,
+        },
+    )
+
+
+@login_required
+def account_delete_view(request):
+    profile = UserProfile.objects.filter(user=request.user).first()
+    parent_profile = ParentProfile.objects.filter(profile=profile).first() if profile else None
+    sitter_profile = BabysitterProfile.objects.filter(profile=profile).first() if profile else None
+
+    if request.method == "POST":
+        confirmed = request.POST.get("confirm_delete") == "on"
+        if not confirmed:
+            messages.error(
+                request,
+                "Please check the confirmation box to permanently delete your account.",
+            )
+            return render(
+                request,
+                "care_app/account_delete_confirm.html",
+                {
+                    "profile": profile,
+                    "parent_profile": parent_profile,
+                    "sitter_profile": sitter_profile,
+                },
+            )
+
+        user = request.user
+        username = user.username
+        logout(request)
+        user.delete()
+        messages.info(request, f"Account '{username}' has been permanently deleted.")
+        return redirect("register")
+
+    return render(
+        request,
+        "care_app/account_delete_confirm.html",
+        {
+            "profile": profile,
+            "parent_profile": parent_profile,
+            "sitter_profile": sitter_profile,
+        },
+    )
 
 def home_test(request):
     return render(request, "care_app/home.html")

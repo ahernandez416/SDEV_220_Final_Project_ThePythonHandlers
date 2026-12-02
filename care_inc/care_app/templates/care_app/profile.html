@@ -10,6 +10,10 @@
       Location: <strong>{{ profile.get_full_location }}</strong>
     </p>
   </div>
+  <div class="card" style="margin-bottom: 1rem;">
+    <a href="{% url 'profile_edit' %}" class="btn btn-primary">Edit Profile</a>
+    <a href="{% url 'account_delete' %}" class="btn btn-secondary">Delete Account</a>
+  </div>
 
   {% if parent_profile %}
     <div class="card">
