@@ -9,4 +9,5 @@ urlpatterns = [
     path("profile/", views.profile_view, name="profile"),
     path("profile/edit/", views.profile_update_view, name="profile_edit"),
     path("account/delete/", views.account_delete_view, name="account_delete"),
+    path("directory/", views.directory_search_view, name="directory_search"),
 ]

@@ -1,0 +1,104 @@
+{% extends "care_app/base.html" %}
+
+{% block title %}Account Lookup | Care Inc.{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <h1>Account Lookup</h1>
+    <p>Search and filter parent and babysitter accounts by role, location, rate, and care details.</p>
+  </div>
+
+  <div class="card" style="margin-bottom: 1.25rem;">
+    <form method="get" action="{% url 'directory_search' %}">
+      <div class="form-group">
+        <label for="q">Keyword (Name, Username, Bio, or Qualifications)</label>
+        <input type="text" id="q" name="q" value="{{ query }}" placeholder="e.g., CPR, evenings, username">
+      </div>
+
+      <div class="form-group">
+        <label for="role">Account Role</label>
+        <select id="role" name="role">
+          <option value="" {% if not role %}selected{% endif %}>All Roles</option>
+          <option value="BABYSITTER" {% if role == "BABYSITTER" %}selected{% endif %}>Babysitters</option>
+          <option value="PARENT" {% if role == "PARENT" %}selected{% endif %}>Parents</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="location">City, State, or ZIP Code</label>
+        <input type="text" id="location" name="location" value="{{ location }}" placeholder="e.g., Longview or 75601">
+      </div>
+
+      <div class="form-group">
+        <label for="max_rate">Max Hourly Rate ($ for Babysitters)</label>
+        <input type="number" step="0.01" min="0" id="max_rate" name="max_rate" value="{{ max_rate }}" placeholder="e.g., 20.00">
+      </div>
+
+      <div class="form-group">
+        <label for="min_children">Min Children Count (for Parents)</label>
+        <input type="number" min="1" id="min_children" name="min_children" value="{{ min_children }}" placeholder="e.g., 2">
+      </div>
+
+      <div class="form-group">
+        <label for="available_only">
+          <input type="checkbox" id="available_only" name="available_only" {% if available_only %}checked{% endif %}>
+          Available babysitters only
+        </label>
+      </div>
+
+      <button type="submit" class="btn btn-primary">Search Accounts</button>
+      <a href="{% url 'directory_search' %}" class="btn btn-secondary">Reset Filters</a>
+    </form>
+  </div>
+
+  {% if filter_warning %}
+    <div class="card" style="margin-bottom: 1rem;">
+      <p><strong>Input Note:</strong> {{ filter_warning }}</p>
+    </div>
+  {% endif %}
+
+  <div class="card">
+    <h2>Matching Accounts ({{ results|length }})</h2>
+
+    {% if results %}
+      <ul>
+        {% for item in results %}
+          <li style="margin-bottom: 1rem;">
+            <strong>{{ item.user.username }}</strong>
+            {% if item.user.first_name or item.user.last_name %}
+              ({{ item.user.first_name }} {{ item.user.last_name }})
+            {% endif %}
+            &mdash; <strong>{{ item.get_role_display }}</strong> &bull; {{ item.get_full_location }}
+
+            {% if item.role == "BABYSITTER" and item.babysitterprofile %}
+              <div>
+                Rate: <strong>${{ item.babysitterprofile.hourly_rate }}/hr</strong> &bull;
+                Experience: <strong>{{ item.babysitterprofile.years_experience }} yrs</strong> &bull;
+                Status: <strong>{% if item.babysitterprofile.is_available %}Available{% else %}Unavailable{% endif %}</strong>
+              </div>
+              {% if item.babysitterprofile.qualifications_csv %}
+                <div>Qualifications: {{ item.babysitterprofile.qualifications_csv }}</div>
+              {% endif %}
+            {% elif item.role == "PARENT" and item.parentprofile %}
+              <div>
+                Children: <strong>{{ item.parentprofile.children_count }}</strong>
+              </div>
+              {% if item.parentprofile.preferred_qualifications %}
+                <div>Preferred Qualifications: {{ item.parentprofile.preferred_qualifications }}</div>
+              {% endif %}
+            {% endif %}
+
+            {% if item.bio %}
+              <div>Bio: {{ item.bio }}</div>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% elif has_active_filters %}
+      <p>No accounts matched your current search and filter criteria.</p>
+      <p><a href="{% url 'directory_search' %}" class="btn btn-secondary">Clear Filters to View All</a></p>
+    {% else %}
+      <p>No other accounts are registered yet. Try creating another parent or babysitter account to test search results.</p>
+    {% endif %}
+  </div>
+{% endblock %}

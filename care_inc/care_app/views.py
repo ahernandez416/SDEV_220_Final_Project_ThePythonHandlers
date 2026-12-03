@@ -6,6 +6,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from .forms import CareUserRegistrationForm, ProfileUpdateForm
 from .models import BabysitterProfile, JobListing, ParentProfile, UserProfile
+from decimal import Decimal, InvalidOperation
+from django.db.models import Q
 
 
 class CareLoginView(LoginView):
@@ -45,7 +47,6 @@ def register_view(request):
         form = CareUserRegistrationForm()
 
     return render(request, "care_app/register.html", {"form": form})
-
 
 @login_required
 def profile_view(request):
@@ -96,7 +97,6 @@ def profile_update_view(request):
         },
     )
 
-
 @login_required
 def account_delete_view(request):
     profile = UserProfile.objects.filter(user=request.user).first()
@@ -136,6 +136,101 @@ def account_delete_view(request):
             "sitter_profile": sitter_profile,
         },
     )
+
+@login_required
+def directory_search_view(request):
+    current_profile = UserProfile.objects.filter(user=request.user).first()
+    default_role = ""
+    if current_profile:
+        default_role = (
+            "BABYSITTER" if current_profile.role == "PARENT" else "PARENT"
+        )
+
+    query = request.GET.get("q", "").strip()
+    role = request.GET.get("role", default_role).strip().upper()
+    location = request.GET.get("location", "").strip()
+    max_rate_raw = request.GET.get("max_rate", "").strip()
+    min_children_raw = request.GET.get("min_children", "").strip()
+    available_only = request.GET.get("available_only") == "on"
+
+    profiles = (
+        UserProfile.objects.select_related("user")
+        .exclude(user=request.user)
+        .order_by("user__username")
+    )
+
+    if role in {"PARENT", "BABYSITTER"}:
+        profiles = profiles.filter(role=role)
+    else:
+        role = ""
+
+    if query:
+        profiles = profiles.filter(
+            Q(user__username__icontains=query)
+            | Q(user__first_name__icontains=query)
+            | Q(user__last_name__icontains=query)
+            | Q(bio__icontains=query)
+            | Q(babysitter_profile__qualifications_csv__icontains=query)
+            | Q(babysitter_profile__availability_json__icontains=query)
+            | Q(parent_profile__preferred_qualifications__icontains=query)
+            | Q(parent_profile__care_notes__icontains=query)
+        )
+
+    if location:
+        profiles = profiles.filter(
+            Q(city__icontains=location)
+            | Q(state__icontains=location)
+            | Q(postal_code__icontains=location)
+        )
+
+    filter_warning = None
+    if max_rate_raw:
+        try:
+            max_rate = Decimal(max_rate_raw)
+            profiles = profiles.filter(
+                role="BABYSITTER", babysitter_profile__hourly_rate__lte=max_rate
+            )
+        except InvalidOperation:
+            filter_warning = "Enter a valid number for maximum hourly rate."
+
+    if min_children_raw:
+        try:
+            min_children = int(min_children_raw)
+            profiles = profiles.filter(
+                role="PARENT", parent_profile__children_count__gte=min_children
+            )
+        except ValueError:
+            filter_warning = "Enter a whole number for minimum children."
+
+    if available_only:
+        profiles = profiles.filter(
+            role="BABYSITTER", babysitter_profile__is_available=True
+        )
+
+    results = list(profiles.distinct())
+    has_active_filters = any(
+        [query, role, location, max_rate_raw, min_children_raw, available_only]
+    )
+
+    has_active_filters = any(
+        [query, location, max_rate_raw, min_children_raw, available_only]
+    ) or ("role" in request.GET and request.GET.get("role", "").strip() != "")
+
+    if not has_active_filters:
+        results = []
+
+    context = {
+        "results": results,
+        "query": query,
+        "role": role,
+        "location": location,
+        "max_rate": max_rate_raw,
+        "min_children": min_children_raw,
+        "available_only": available_only,
+        "has_active_filters": has_active_filters,
+        "filter_warning": filter_warning,
+    }
+    return render(request, "care_app/directory_search.html", context)
 
 def home_test(request):
     return render(request, "care_app/home.html")
