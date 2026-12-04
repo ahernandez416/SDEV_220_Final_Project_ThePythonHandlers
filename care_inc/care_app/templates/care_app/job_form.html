@@ -1,0 +1,28 @@
+{% extends "care_app/base.html" %}
+
+{% block title %}Post a Job | Care Inc.{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <h1>Post a Babysitting Job</h1>
+    <p>Location ZIP defaults to your profile ZIP ({{ parent_profile.profile.postal_code }}).</p>
+  </div>
+
+  <div class="card">
+    <form method="post" action="{% url 'job_create' %}" novalidate>
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+
+      {% for field in form %}
+        <div class="form-group">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {{ field.errors }}
+        </div>
+      {% endfor %}
+
+      <button type="submit" class="btn btn-primary">Publish Listing</button>
+      <a href="{% url 'job_list' %}" class="btn btn-secondary">Cancel</a>
+    </form>
+  </div>
+{% endblock %}

@@ -4,10 +4,13 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, LogoutView
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
-from .forms import CareUserRegistrationForm, ProfileUpdateForm
-from .models import BabysitterProfile, JobListing, ParentProfile, UserProfile
+from .forms import CareUserRegistrationForm, ProfileUpdateForm, JobApplicationForm, JobListingForm, CareRequestForm
+from .models import BabysitterProfile, JobListing, ParentProfile, UserProfile, JobApplication, CareRequest
 from decimal import Decimal, InvalidOperation
 from django.db.models import Q
+from django.db import IntegrityError
+from django.views.decorators.http import require_POST
+from django.contrib.auth.models import User
 
 
 class CareLoginView(LoginView):
@@ -231,6 +234,419 @@ def directory_search_view(request):
         "filter_warning": filter_warning,
     }
     return render(request, "care_app/directory_search.html", context)
+
+def _get_user_role_profiles(user):
+    profile = UserProfile.objects.filter(user=user).first()
+    parent_profile = (
+        ParentProfile.objects.filter(profile=profile).first() if profile else None
+    )
+    sitter_profile = (
+        BabysitterProfile.objects.filter(profile=profile).first() if profile else None
+    )
+    return profile, parent_profile, sitter_profile
+
+@login_required
+def job_list_view(request):
+    profile, parent_profile, sitter_profile = _get_user_role_profiles(request.user)
+    status_filter = request.GET.get("status", "OPEN").strip().upper()
+    mine_only = request.GET.get("mine") == "1"
+
+    listings = JobListing.objects.select_related(
+        "parent", "parent__profile", "parent__profile__user"
+    ).order_by("-created_at")
+
+    if status_filter in {"OPEN", "FILLED", "CLOSED"}:
+        listings = listings.filter(status=status_filter)
+    else:
+        status_filter = ""
+
+    if mine_only and parent_profile:
+        listings = listings.filter(parent=parent_profile)
+
+    return render(
+        request,
+        "care_app/job_list.html",
+        {
+            "listings": listings,
+            "profile": profile,
+            "parent_profile": parent_profile,
+            "sitter_profile": sitter_profile,
+            "status_filter": status_filter,
+            "mine_only": mine_only,
+        },
+    )
+
+@login_required
+def job_create_view(request):
+    profile, parent_profile, _ = _get_user_role_profiles(request.user)
+    if not parent_profile:
+        messages.error(request, "Only parent accounts can post job listings.")
+        return redirect("job_list")
+
+    if request.method == "POST":
+        form = JobListingForm(request.POST)
+        if form.is_valid():
+            parent_profile.create_job_listing(
+                title=form.cleaned_data["title"].strip(),
+                description=form.cleaned_data["description"].strip(),
+                care_date=form.cleaned_data["care_date"],
+                start_time=form.cleaned_data["start_time"],
+                end_time=form.cleaned_data["end_time"],
+                required_skills=form.cleaned_data["required_skills_csv"].strip(),
+            )
+            messages.success(request, "Job listing published.")
+            return redirect("job_list")
+    else:
+        form = JobListingForm()
+
+    return render(
+        request,
+        "care_app/job_form.html",
+        {"form": form, "profile": profile, "parent_profile": parent_profile},
+    )
+
+@login_required
+def job_detail_view(request, job_id):
+    profile, parent_profile, sitter_profile = _get_user_role_profiles(request.user)
+    listing = get_object_or_404(
+        JobListing.objects.select_related(
+            "parent", "parent__profile", "parent__profile__user"
+        ),
+        pk=job_id,
+    )
+
+    is_owner = bool(parent_profile and listing.parent_id == parent_profile.id)
+    existing_application = None
+    if sitter_profile:
+        existing_application = JobApplication.objects.filter(
+            listing=listing, sitter=sitter_profile
+        ).first()
+
+    if request.method == "POST":
+        if not sitter_profile:
+            messages.error(request, "Only babysitter accounts can apply to listings.")
+            return redirect("job_detail", job_id=listing.pk)
+
+        form = JobApplicationForm(request.POST)
+        if form.is_valid():
+            try:
+                sitter_profile.apply_to_listing(
+                    listing=listing,
+                    cover_note=form.cleaned_data["cover_note"].strip(),
+                )
+            except IntegrityError:
+                messages.error(
+                    request, "You have already submitted an application for this job."
+                )
+            except ValueError as exc:
+                messages.error(request, str(exc))
+            else:
+                messages.success(request, "Your application has been submitted.")
+            return redirect("job_detail", job_id=listing.pk)
+    else:
+        form = JobApplicationForm()
+
+    applications = (
+        listing.applications.select_related(
+            "sitter", "sitter__profile", "sitter__profile__user"
+        ).order_by("-submitted_at")
+        if is_owner
+        else None
+    )
+
+    return render(
+        request,
+        "care_app/job_detail.html",
+        {
+            "listing": listing,
+            "profile": profile,
+            "parent_profile": parent_profile,
+            "sitter_profile": sitter_profile,
+            "is_owner": is_owner,
+            "existing_application": existing_application,
+            "form": form,
+            "applications": applications,
+            "required_skills": listing.get_required_skills_list(),
+        },
+    )
+
+@login_required
+@require_POST
+def job_close_view(request, job_id):
+    _, parent_profile, _ = _get_user_role_profiles(request.user)
+    listing = get_object_or_404(JobListing, pk=job_id)
+    if not parent_profile or listing.parent_id != parent_profile.id:
+        messages.error(request, "You can only close your own job listings.")
+        return redirect("job_detail", job_id=listing.pk)
+
+    listing.close_listing()
+    messages.info(request, f"Listing '{listing.title}' is now closed.")
+    return redirect("job_detail", job_id=listing.pk)
+
+@login_required
+@require_POST
+def application_decision_view(request, application_id, decision):
+    _, parent_profile, _ = _get_user_role_profiles(request.user)
+    application = get_object_or_404(
+        JobApplication.objects.select_related("listing", "listing__parent"),
+        pk=application_id,
+    )
+    if not parent_profile or application.listing.parent_id != parent_profile.id:
+        messages.error(request, "You are not authorized to update this application.")
+        return redirect("job_list")
+
+    action = decision.lower()
+    if action == "accept":
+        application.accept()
+        messages.success(
+            request,
+            f"Accepted {application.sitter.profile.user.username} and marked the job as filled.",
+        )
+    elif action == "decline":
+        application.decline()
+        messages.info(
+            request,
+            f"Declined {application.sitter.profile.user.username}'s application.",
+        )
+    else:
+        messages.error(request, "Invalid application action.")
+
+    return redirect("job_detail", job_id=application.listing.pk)
+
+@login_required
+def sitter_list_view(request):
+    profile, parent_profile, sitter_profile = _get_user_role_profiles(request.user)
+    available_only = request.GET.get("available_only") == "on"
+
+    sitters = (
+        BabysitterProfile.objects.select_related("profile", "profile__user")
+        .exclude(profile__user=request.user)
+        .order_by("-is_available", "hourly_rate", "profile__user__username")
+    )
+
+    if available_only:
+        sitters = sitters.filter(is_available=True)
+
+    return render(
+        request,
+        "care_app/sitter_list.html",
+        {
+            "sitters": sitters,
+            "profile": profile,
+            "parent_profile": parent_profile,
+            "sitter_profile": sitter_profile,
+            "available_only": available_only,
+        },
+    )
+
+@login_required
+def sitter_detail_view(request, sitter_id):
+    profile, parent_profile, sitter_profile = _get_user_role_profiles(request.user)
+    sitter = get_object_or_404(
+        BabysitterProfile.objects.select_related("profile", "profile__user"),
+        pk=sitter_id,
+    )
+
+    return render(
+        request,
+        "care_app/sitter_detail.html",
+        {
+            "sitter": sitter,
+            "profile": profile,
+            "parent_profile": parent_profile,
+            "sitter_profile": sitter_profile,
+            "qualifications": sitter.get_qualifications_list(),
+            "availability_map": sitter.get_availability_map(),
+        },
+    )
+
+@login_required
+def care_request_list_view(request):
+    profile, parent_profile, sitter_profile = _get_user_role_profiles(request.user)
+
+    sent_requests = (
+        CareRequest.objects.select_related(
+            "sitter", "sitter__profile", "sitter__profile__user"
+        )
+        .filter(parent=parent_profile)
+        .order_by("-created_at")
+        if parent_profile
+        else CareRequest.objects.none()
+    )
+
+    received_requests = (
+        CareRequest.objects.select_related(
+            "parent", "parent__profile", "parent__profile__user"
+        )
+        .filter(sitter=sitter_profile)
+        .order_by("-created_at")
+        if sitter_profile
+        else CareRequest.objects.none()
+    )
+
+    available_sitters = (
+        BabysitterProfile.objects.select_related("profile", "profile__user")
+        .filter(is_available=True)
+        .exclude(profile__user=request.user)
+        .order_by("profile__user__username")
+        if parent_profile
+        else BabysitterProfile.objects.none()
+    )
+
+    return render(
+        request,
+        "care_app/care_request_list.html",
+        {
+            "profile": profile,
+            "parent_profile": parent_profile,
+            "sitter_profile": sitter_profile,
+            "sent_requests": sent_requests,
+            "received_requests": received_requests,
+            "available_sitters": available_sitters,
+        },
+    )
+
+@login_required
+def care_request_create_view(request, sitter_id):
+    profile, parent_profile, _ = _get_user_role_profiles(request.user)
+    if not parent_profile:
+        messages.error(request, "Only parent accounts can send care requests.")
+        return redirect("care_request_list")
+
+    sitter = get_object_or_404(
+        BabysitterProfile.objects.select_related("profile", "profile__user"),
+        pk=sitter_id,
+    )
+
+    if request.method == "POST":
+        form = CareRequestForm(request.POST)
+        if form.is_valid():
+            try:
+                parent_profile.request_babysitter(
+                    sitter=sitter,
+                    care_date=form.cleaned_data["care_date"],
+                    start_time=form.cleaned_data["start_time"],
+                    end_time=form.cleaned_data["end_time"],
+                    notes=form.cleaned_data["notes"].strip(),
+                )
+            except ValueError as exc:
+                messages.error(request, str(exc))
+            else:
+                messages.success(
+                    request,
+                    f"Care request sent to {sitter.profile.user.username}.",
+                )
+                return redirect("care_request_list")
+    else:
+        form = CareRequestForm()
+
+    return render(
+        request,
+        "care_app/care_request_form.html",
+        {
+            "form": form,
+            "sitter": sitter,
+            "profile": profile,
+            "parent_profile": parent_profile,
+            "availability_map": sitter.get_availability_map(),
+        },
+    )
+
+@login_required
+@require_POST
+def care_request_update_view(request, request_id, action):
+    _, _, sitter_profile = _get_user_role_profiles(request.user)
+    care_req = get_object_or_404(
+        CareRequest.objects.select_related("sitter", "parent", "parent__profile__user"),
+        pk=request_id,
+    )
+
+    if not sitter_profile or care_req.sitter_id != sitter_profile.id:
+        messages.error(request, "Only the assigned babysitter can respond to this request.")
+        return redirect("care_request_list")
+
+    normalized = action.lower()
+    if normalized == "approve":
+        try:
+            care_req.approve()
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(
+                request,
+                f"Approved care request from {care_req.parent.profile.user.username} on {care_req.care_date}.",
+            )
+    elif normalized == "decline":
+        care_req.decline()
+        messages.info(
+            request,
+            f"Declined care request from {care_req.parent.profile.user.username}.",
+        )
+    else:
+        messages.error(request, "Invalid care request action.")
+
+    return redirect("care_request_list")
+
+@login_required
+def member_detail_view(request, user_id):
+    profile, parent_profile, sitter_profile = _get_user_role_profiles(request.user)
+    target_user = get_object_or_404(User, pk=user_id)
+    target_profile = get_object_or_404(
+        UserProfile.objects.select_related("user"), user=target_user
+    )
+
+    target_parent = (
+        ParentProfile.objects.filter(profile=target_profile).first()
+        if target_profile.role == "PARENT"
+        else None
+    )
+    target_sitter = (
+        BabysitterProfile.objects.filter(profile=target_profile).first()
+        if target_profile.role == "BABYSITTER"
+        else None
+    )
+
+    qualifications = (
+        target_sitter.get_qualifications_list() if target_sitter else []
+    )
+    preferred_qualifications = (
+        target_parent.get_preferred_qualifications_list() if target_parent else []
+    )
+    availability_map = (
+        target_sitter.get_availability_map() if target_sitter else {}
+    )
+
+    return render(
+        request,
+        "care_app/member_detail.html",
+        {
+            "profile": profile,
+            "parent_profile": parent_profile,
+            "sitter_profile": sitter_profile,
+            "target_user": target_user,
+            "target_profile": target_profile,
+            "target_parent": target_parent,
+            "target_sitter": target_sitter,
+            "qualifications": qualifications,
+            "preferred_qualifications": preferred_qualifications,
+            "availability_map": availability_map,
+        },
+    )
+
+@login_required
+@require_POST
+def job_delete_view(request, job_id):
+    _, parent_profile, _ = _get_user_role_profiles(request.user)
+    listing = get_object_or_404(JobListing, pk=job_id)
+
+    if not parent_profile or listing.parent_id != parent_profile.id:
+        messages.error(request, "You can only delete your own job listings.")
+        return redirect("job_detail", job_id=listing.pk)
+
+    title = listing.title
+    listing.delete()
+    messages.info(request, f"Listing '{title}' has been deleted.")
+    return redirect("job_list")
 
 def home_test(request):
     return render(request, "care_app/home.html")

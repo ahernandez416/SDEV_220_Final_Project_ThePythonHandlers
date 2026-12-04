@@ -64,10 +64,12 @@
       <ul>
         {% for item in results %}
           <li style="margin-bottom: 1rem;">
-            <strong>{{ item.user.username }}</strong>
-            {% if item.user.first_name or item.user.last_name %}
-              ({{ item.user.first_name }} {{ item.user.last_name }})
-            {% endif %}
+            <a href="{% url 'member_detail' user_id=item.user.id %}">
+              <strong>{{ item.user.username }}</strong>
+              {% if item.user.first_name or item.user.last_name %}
+                ({{ item.user.first_name }} {{ item.user.last_name }})
+              {% endif %}
+            </a>
             &mdash; <strong>{{ item.get_role_display }}</strong> &bull; {{ item.get_full_location }}
 
             {% if item.role == "BABYSITTER" and item.babysitterprofile %}

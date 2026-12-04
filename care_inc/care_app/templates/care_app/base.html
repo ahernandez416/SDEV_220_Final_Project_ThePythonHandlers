@@ -15,9 +15,9 @@
 
                 <nav class="nav-links" aria-label="Primary Navigation">
                     <a href="/">Home</a>
-                    <a href="/listings/">Job Listings</a>
-                    <a href="/sitters/">Sitters</a>
-                    <a href="/requests/">Care Requests</a>
+                    <a href="{% url 'job_list' %}">Job Listings</a>
+                    <a href="{% url 'sitter_list' %}">Sitters</a>
+                    <a href="{% url 'care_request_list' %}">Care Requests</a>
 
                     {% if user.is_authenticated %}
                         <a href="{% url 'directory_search' %}" class="nav-link">Account Lookup</a>

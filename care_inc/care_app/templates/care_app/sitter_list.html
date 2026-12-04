@@ -1,0 +1,47 @@
+{% extends "care_app/base.html" %}
+
+{% block title %}Babysitters | Care Inc.{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <h1>Babysitter Directory</h1>
+    <p>Browse babysitter profiles, rates, and qualifications.</p>
+  </div>
+
+  <div class="card" style="margin-bottom: 1.25rem;">
+    <form method="get" action="{% url 'sitter_list' %}">
+      <label for="available_only">
+        <input type="checkbox" id="available_only" name="available_only" {% if available_only %}checked{% endif %}>
+        Show available sitters only
+      </label>
+      <button type="submit" class="btn btn-primary" style="margin-left: 0.75rem;">Filter</button>
+      <a href="{% url 'directory_search' %}?role=BABYSITTER" class="btn btn-secondary">Advanced Search</a>
+    </form>
+  </div>
+
+  <div class="card">
+    {% if sitters %}
+      <ul>
+        {% for sitter in sitters %}
+          <li style="margin-bottom: 1rem;">
+            <a href="{% url 'member_detail' user_id=sitter.profile.user.pk %}">
+              <strong>{{ sitter.profile.user.username }}</strong>
+              {% if sitter.profile.user.first_name or sitter.profile.user.last_name %}
+                ({{ sitter.profile.user.first_name }} {{ sitter.profile.user.last_name }})
+              {% endif %}
+            </a>
+            &mdash; <strong>${{ sitter.hourly_rate }}/hr</strong> &bull;
+            {{ sitter.years_experience }} yrs exp &bull;
+            {{ sitter.profile.get_full_location }} &bull;
+            <strong>{% if sitter.is_available %}Available{% else %}Unavailable{% endif %}</strong>
+            {% if sitter.qualifications_csv %}
+              <div>Qualifications: {{ sitter.qualifications_csv }}</div>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>No babysitter profiles matched your filter.</p>
+    {% endif %}
+  </div>
+{% endblock %}

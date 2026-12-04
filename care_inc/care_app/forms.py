@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
-from .models import BabysitterProfile, ParentProfile, UserProfile
+from .models import BabysitterProfile, ParentProfile, UserProfile, JobApplication, JobListing, CareRequest
 
 class CareUserRegistrationForm(UserCreationForm):
     email = forms.EmailField(required=True)
@@ -252,3 +252,66 @@ class ProfileUpdateForm(forms.Form):
             self.sitter_profile.save()
 
         return self.user
+
+class JobListingForm(forms.ModelForm):
+    class Meta:
+        model = JobListing
+        fields = [
+            "title",
+            "care_date",
+            "start_time",
+            "end_time",
+            "required_skills_csv",
+            "description",
+        ]
+        widgets = {
+            "care_date": forms.DateInput(attrs={"type": "date"}),
+            "start_time": forms.TimeInput(attrs={"type": "time"}),
+            "end_time": forms.TimeInput(attrs={"type": "time"}),
+            "description": forms.Textarea(attrs={"rows": 4}),
+        }
+
+    def clean(self):
+        cleaned_data = super().clean()
+        start_time = cleaned_data.get("start_time")
+        end_time = cleaned_data.get("end_time")
+        if start_time and end_time and start_time >= end_time:
+            self.add_error("end_time", "End time must be after start time.")
+        return cleaned_data
+
+class JobApplicationForm(forms.ModelForm):
+    class Meta:
+        model = JobApplication
+        fields = ["cover_note"]
+        widgets = {
+            "cover_note": forms.Textarea(
+                attrs={
+                    "rows": 3,
+                    "placeholder": "Share your experience, availability, or relevant certifications.",
+                }
+            ),
+        }
+
+class CareRequestForm(forms.ModelForm):
+    class Meta:
+        model = CareRequest
+        fields = ["care_date", "start_time", "end_time", "notes"]
+        widgets = {
+            "care_date": forms.DateInput(attrs={"type": "date"}),
+            "start_time": forms.TimeInput(attrs={"type": "time"}),
+            "end_time": forms.TimeInput(attrs={"type": "time"}),
+            "notes": forms.Textarea(
+                attrs={
+                    "rows": 3,
+                    "placeholder": "Add care instructions, routine notes, or special requests.",
+                }
+            ),
+        }
+
+    def clean(self):
+        cleaned_data = super().clean()
+        start_time = cleaned_data.get("start_time")
+        end_time = cleaned_data.get("end_time")
+        if start_time and end_time and start_time >= end_time:
+            self.add_error("end_time", "End time must be after start time.")
+        return cleaned_data

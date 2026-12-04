@@ -1,0 +1,42 @@
+{% extends "care_app/base.html" %}
+
+{% block title %}Job Listings | Care Inc.{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <h1>Job Listings</h1>
+    <p>Browse care openings or post a new babysitting job.</p>
+  </div>
+
+  <div class="card" style="margin-bottom: 1.25rem;">
+    <a href="{% url 'job_list' %}?status=OPEN" class="btn btn-secondary">Open Jobs</a>
+    <a href="{% url 'job_list' %}?status=FILLED" class="btn btn-secondary">Filled</a>
+    <a href="{% url 'job_list' %}?status=CLOSED" class="btn btn-secondary">Closed</a>
+    <a href="{% url 'job_list' %}?status=" class="btn btn-secondary">All</a>
+    {% if parent_profile %}
+      <a href="{% url 'job_list' %}?mine=1&status=" class="btn btn-secondary">My Postings</a>
+      <a href="{% url 'job_create' %}" class="btn btn-primary">Post a Job</a>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    {% if listings %}
+      <ul>
+        {% for listing in listings %}
+          <li style="margin-bottom: 1rem;">
+            <a href="{% url 'job_detail' job_id=listing.pk %}"><strong>{{ listing.title }}</strong></a>
+            &mdash; <strong>{{ listing.get_status_display }}</strong>
+            <div>
+              Date: <strong>{{ listing.care_date }}</strong> &bull;
+              Time: <strong>{{ listing.start_time }} &ndash; {{ listing.end_time }}</strong> &bull;
+              ZIP: <strong>{{ listing.location_zip }}</strong>
+            </div>
+            <div>Posted by: {{ listing.parent.profile.user.username }} ({{ listing.parent.profile.get_full_location }})</div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>No job listings match this view right now.</p>
+    {% endif %}
+  </div>
+{% endblock %}

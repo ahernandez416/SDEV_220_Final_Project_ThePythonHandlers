@@ -1,0 +1,90 @@
+{% extends "care_app/base.html" %}
+
+{% block title %}{{ target_user.username }} | Member Profile{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <h1>
+      {% if target_user.first_name or target_user.last_name %}
+        {{ target_user.first_name }} {{ target_user.last_name }} ({{ target_user.username }})
+      {% else %}
+        {{ target_user.username }}
+      {% endif %}
+    </h1>
+    <p>
+      <strong>{{ target_profile.get_role_display }}</strong> &bull;
+      {{ target_profile.get_full_location }}
+    </p>
+  </div>
+
+  <div class="card" style="margin-bottom: 1.25rem;">
+    <h2>Contact &amp; Account Info</h2>
+    <p><strong>Username:</strong> {{ target_user.username }}</p>
+    {% if target_user.first_name or target_user.last_name %}
+      <p><strong>Full Name:</strong> {{ target_user.first_name }} {{ target_user.last_name }}</p>
+    {% endif %}
+    {% if target_user.email %}
+      <p><strong>Email:</strong> {{ target_user.email }}</p>
+    {% endif %}
+    {% if target_profile.phone_number %}
+      <p><strong>Phone:</strong> {{ target_profile.phone_number }}</p>
+    {% endif %}
+    <p><strong>Location:</strong> {{ target_profile.get_full_location }}</p>
+    {% if target_profile.bio %}
+      <p><strong>Bio:</strong> {{ target_profile.bio }}</p>
+    {% endif %}
+  </div>
+
+  {% if target_sitter %}
+    <div class="card" style="margin-bottom: 1.25rem;">
+      <h2>Babysitter Details &amp; Qualifications</h2>
+      <p>
+        <strong>Status:</strong>
+        {% if target_sitter.is_available %}Available{% else %}Unavailable{% endif %}
+      </p>
+      <p><strong>Hourly Rate:</strong> ${{ target_sitter.hourly_rate }}/hr</p>
+      <p><strong>Experience:</strong> {{ target_sitter.years_experience }} year{{ target_sitter.years_experience|pluralize }}</p>
+
+      {% if qualifications %}
+        <p><strong>Qualifications / Certifications:</strong> {{ qualifications|join:", " }}</p>
+      {% else %}
+        <p><strong>Qualifications / Certifications:</strong> None listed</p>
+      {% endif %}
+
+      {% if availability_map %}
+        <h3>Weekly Availability</h3>
+        <ul>
+          {% for day, window in availability_map.items %}
+            <li><strong>{{ day }}:</strong> {{ window.0 }} &ndash; {{ window.1 }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+
+      {% if parent_profile %}
+        <a href="{% url 'care_request_create' sitter_id=target_sitter.pk %}" class="btn btn-primary">
+          Request Care
+        </a>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  {% if target_parent %}
+    <div class="card" style="margin-bottom: 1.25rem;">
+      <h2>Parent &amp; Care Details</h2>
+      <p><strong>Children Count:</strong> {{ target_parent.children_count }}</p>
+
+      {% if preferred_qualifications %}
+        <p><strong>Preferred Qualifications:</strong> {{ preferred_qualifications|join:", " }}</p>
+      {% endif %}
+
+      {% if target_parent.care_notes %}
+        <p><strong>Care Notes:</strong> {{ target_parent.care_notes }}</p>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <div class="card">
+    <a href="{% url 'directory_search' %}" class="btn btn-secondary">Back to Account Lookup</a>
+    <a href="{% url 'job_list' %}" class="btn btn-secondary">Back to Job Listings</a>
+  </div>
+{% endblock %}

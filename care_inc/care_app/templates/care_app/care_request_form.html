@@ -1,0 +1,41 @@
+{% extends "care_app/base.html" %}
+
+{% block title %}Request Care | Care Inc.{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <h1>Request Care from {{ sitter.profile.user.username }}</h1>
+    <p>Rate: <strong>${{ sitter.hourly_rate }}/hr</strong> &bull; Location: <strong>{{ sitter.profile.get_full_location }}</strong></p>
+  </div>
+
+  <div class="card" style="margin-bottom: 1.25rem;">
+    <h2>Sitter Weekly Availability</h2>
+    {% if availability_map %}
+      <ul>
+        {% for day, window in availability_map.items %}
+          <li><strong>{{ day }}:</strong> {{ window.0 }} &ndash; {{ window.1 }}</li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>Flexible / open schedule (no weekday restrictions set).</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <form method="post" action="{% url 'care_request_create' sitter_id=sitter.pk %}" novalidate>
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+
+      {% for field in form %}
+        <div class="form-group">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {{ field.errors }}
+        </div>
+      {% endfor %}
+
+      <button type="submit" class="btn btn-primary">Send Care Request</button>
+      <a href="{% url 'care_request_list' %}" class="btn btn-secondary">Cancel</a>
+    </form>
+  </div>
+{% endblock %}

@@ -1,0 +1,60 @@
+{% extends "care_app/base.html" %}
+
+{% block title %}{{ sitter.profile.user.username }} | Babysitter Profile{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <h1>
+      {{ sitter.profile.user.username }}
+      {% if sitter.profile.user.first_name or sitter.profile.user.last_name %}
+        ({{ sitter.profile.user.first_name }} {{ sitter.profile.user.last_name }})
+      {% endif %}
+    </h1>
+    <p>
+      Babysitter &bull; {{ sitter.profile.get_full_location }} &bull;
+      <strong>{% if sitter.is_available %}Available for Care{% else %}Currently Unavailable{% endif %}</strong>
+    </p>
+  </div>
+
+  <div class="card" style="margin-bottom: 1.25rem;">
+    <p><strong>Hourly Rate:</strong> ${{ sitter.hourly_rate }}/hr</p>
+    <p><strong>Experience:</strong> {{ sitter.years_experience }} year{{ sitter.years_experience|pluralize }}</p>
+    {% if sitter.profile.phone_number %}
+      <p><strong>Phone:</strong> {{ sitter.profile.phone_number }}</p>
+    {% endif %}
+    {% if sitter.profile.bio %}
+      <p><strong>Bio:</strong> {{ sitter.profile.bio }}</p>
+    {% endif %}
+  </div>
+
+  <div class="card" style="margin-bottom: 1.25rem;">
+    <h2>Qualifications &amp; Certifications</h2>
+    {% if qualifications %}
+      <ul>
+        {% for skill in qualifications %}
+          <li>{{ skill }}</li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>No specific certifications listed yet.</p>
+    {% endif %}
+  </div>
+
+  <div class="card" style="margin-bottom: 1.25rem;">
+    <h2>Weekly Availability</h2>
+    {% if availability_map %}
+      <ul>
+        {% for day, window in availability_map.items %}
+          <li><strong>{{ day }}:</strong> {{ window.0 }} &ndash; {{ window.1 }}</li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>Flexible / open schedule (no weekday restrictions set).</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <a href="{% url 'sitter_list' %}" class="btn btn-secondary">Back to Sitters</a>
+    <a href="{% url 'directory_search' %}?role=BABYSITTER" class="btn btn-secondary">Back to Account Lookup</a>
+  </div>
+{% endblock %}

@@ -1,0 +1,90 @@
+{% extends "care_app/base.html" %}
+
+{% block title %}{{ listing.title }} | Care Inc.{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <h1>{{ listing.title }}</h1>
+    <p>Status: <strong>{{ listing.get_status_display }}</strong> &bull; ZIP: <strong>{{ listing.location_zip }}</strong></p>
+  </div>
+
+  <div class="card" style="margin-bottom: 1.25rem;">
+    <p><strong>Date:</strong> {{ listing.care_date }}</p>
+    <p><strong>Time Window:</strong> {{ listing.start_time }} &ndash; {{ listing.end_time }}</p>
+    <p><strong>Posted By:</strong> {{ listing.parent.profile.user.username }} ({{ listing.parent.profile.get_full_location }})</p>
+    <p><strong>Description:</strong> {{ listing.description }}</p>
+    {% if required_skills %}
+      <p><strong>Required Skills:</strong> {{ required_skills|join:", " }}</p>
+    {% endif %}
+
+    {% if is_owner %}
+      {% if listing.status != "CLOSED" %}
+        <form method="post" action="{% url 'job_close' job_id=listing.pk %}" style="display:inline;">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-secondary">Close Listing</button>
+        </form>
+      {% endif %}
+      <form method="post" action="{% url 'job_delete' job_id=listing.pk %}" style="display:inline;">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-secondary">Delete Listing</button>
+      </form>
+    {% endif %}
+    <a href="{% url 'job_list' %}" class="btn btn-secondary">Back to Listings</a>
+  </div>
+
+  {% if sitter_profile %}
+    <div class="card" style="margin-bottom: 1.25rem;">
+      <h2>Apply to This Job</h2>
+      {% if existing_application %}
+        <p>You already applied to this job. Current status: <strong>{{ existing_application.get_status_display }}</strong>.</p>
+      {% elif listing.status == "OPEN" %}
+        <form method="post" action="{% url 'job_detail' job_id=listing.pk %}" novalidate>
+          {% csrf_token %}
+          {{ form.non_field_errors }}
+          <div class="form-group">
+            <label for="{{ form.cover_note.id_for_label }}">{{ form.cover_note.label }}</label>
+            {{ form.cover_note }}
+            {{ form.cover_note.errors }}
+          </div>
+          <button type="submit" class="btn btn-primary">Submit Application</button>
+        </form>
+      {% else %}
+        <p>This listing is no longer accepting new applications.</p>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  {% if is_owner %}
+    <div class="card">
+      <h2>Applications ({{ applications|length }})</h2>
+      {% if applications %}
+        <ul>
+          {% for app in applications %}
+            <li style="margin-bottom: 1rem;">
+              <strong>{{ app.sitter.profile.user.username }}</strong>
+              &mdash; Status: <strong>{{ app.get_status_display }}</strong>
+              &bull; Rate: <strong>${{ app.sitter.hourly_rate }}/hr</strong>
+              {% if app.cover_note %}
+                <div>Note: {{ app.cover_note }}</div>
+              {% endif %}
+              {% if app.status == "PENDING" %}
+                <div style="margin-top: 0.4rem;">
+                  <form method="post" action="{% url 'application_decision' application_id=app.pk decision='accept' %}" style="display:inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-primary">Accept</button>
+                  </form>
+                  <form method="post" action="{% url 'application_decision' application_id=app.pk decision='decline' %}" style="display:inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-secondary">Decline</button>
+                  </form>
+                </div>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p>No applications received yet.</p>
+      {% endif %}
+    </div>
+  {% endif %}
+{% endblock %}
