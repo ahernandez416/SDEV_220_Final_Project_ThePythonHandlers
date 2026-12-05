@@ -68,20 +68,29 @@ class ParentProfile(models.Model):
             if item.strip()
         ]
 
-    def get_suggested_sitters(self, sitter_queryset=None) -> list[dict]:
+    def get_suggested_sitters(self, sitter_queryset=None, max_rate=None, min_experience: int = 0, require_available: bool = True,) -> list[dict]:
         """
         Returns a ranked list of dictionaries matching sitters in the same
-        postal code or city, scored by overlapping qualifications.
+        postal code or city who meet rate, experience, and avaiability filters.
         """
         if sitter_queryset is None:
             sitter_queryset = BabysitterProfile.objects.select_related(
                 "profile", "profile__user"
-            ).filter(is_available=True)
+            )
+            if require_available:
+                sitter_queryset = sitter_queryset.filter(is_available=True)
 
         preferred_set = {q.lower() for q in self.get_preferred_qualifications_list()}
         suggestions: list[dict] = []
 
         for sitter in sitter_queryset:
+            if require_available and not sitter.is_available:
+                continue
+            if max_rate is not None and float(sitter.hourly_rate) > float(max_rate):
+                continue
+            if int(sitter.years_experience) < int(min_experience):
+                continue
+            
             same_zip = (
                 sitter.profile.postal_code.strip() == self.profile.postal_code.strip()
             )
