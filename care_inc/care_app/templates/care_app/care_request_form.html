@@ -5,11 +5,17 @@
 {% block content %}
   <div class="page-header">
     <h1>Request Care from {{ sitter.profile.user.username }}</h1>
-    <p>Rate: <strong>${{ sitter.hourly_rate }}/hr</strong> &bull; Location: <strong>{{ sitter.profile.get_full_location }}</strong></p>
+    <p>
+      Status: <strong>{% if sitter.is_available %}Available{% else %}Unavailable{% endif %}</strong> &bull;
+      Rate: <strong>${{ sitter.hourly_rate }}/hr</strong> &bull;
+      Location: <strong>{{ sitter.profile.get_full_location }}</strong>
+    </p>
   </div>
 
   <div class="card" style="margin-bottom: 1.25rem;">
-    <h2>Sitter Weekly Availability</h2>
+    <h2>Sitter Availability Rules</h2>
+    <p><strong>1. General Status:</strong> {% if sitter.is_available %}Accepting requests{% else %}Marked Unavailable (all requests blocked){% endif %}</p>
+    <p><strong>2. Weekly Schedule:</strong></p>
     {% if availability_map %}
       <ul>
         {% for day, window in availability_map.items %}
@@ -17,9 +23,26 @@
         {% endfor %}
       </ul>
     {% else %}
-      <p>Flexible / open schedule (no weekday restrictions set).</p>
+      <p>Flexible / open schedule (any weekday allowed if no approved overlap).</p>
+    {% endif %}
+
+    <p><strong>3. Existing Approved Bookings:</strong></p>
+    {% if approved_bookings %}
+      <ul>
+        {% for booking in approved_bookings %}
+          <li>{{ booking.care_date }}: {{ booking.start_time }} &ndash; {{ booking.end_time }}</li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>None yet.</p>
     {% endif %}
   </div>
+
+  {% if availability_check %}
+    <div class="card" style="margin-bottom: 1.25rem;">
+      <strong>Result:</strong> {{ availability_check.reason }}
+    </div>
+  {% endif %}
 
   <div class="card">
     <form method="post" action="{% url 'care_request_create' sitter_id=sitter.pk %}" novalidate>
@@ -34,6 +57,7 @@
         </div>
       {% endfor %}
 
+      <button type="submit" name="check_only" value="1" class="btn btn-secondary">Check Availability</button>
       <button type="submit" class="btn btn-primary">Send Care Request</button>
       <a href="{% url 'care_request_list' %}" class="btn btn-secondary">Cancel</a>
     </form>

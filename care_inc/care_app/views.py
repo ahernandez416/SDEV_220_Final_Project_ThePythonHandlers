@@ -517,26 +517,43 @@ def care_request_create_view(request, sitter_id):
         BabysitterProfile.objects.select_related("profile", "profile__user"),
         pk=sitter_id,
     )
+    approved_bookings = CareRequest.objects.filter(
+        sitter=sitter, status="APPROVED"
+    ).order_by("care_date", "start_time")
+
+    availability_check = None
 
     if request.method == "POST":
         form = CareRequestForm(request.POST)
         if form.is_valid():
-            try:
-                parent_profile.request_babysitter(
-                    sitter=sitter,
-                    care_date=form.cleaned_data["care_date"],
-                    start_time=form.cleaned_data["start_time"],
-                    end_time=form.cleaned_data["end_time"],
-                    notes=form.cleaned_data["notes"].strip(),
-                )
-            except ValueError as exc:
-                messages.error(request, str(exc))
+            care_date = form.cleaned_data["care_date"]
+            start_time = form.cleaned_data["start_time"]
+            end_time = form.cleaned_data["end_time"]
+            is_ok, reason = sitter.explain_availability(care_date, start_time, end_time)
+            availability_check = {"is_ok": is_ok, "reason": reason}
+
+            if request.POST.get("check_only") == "1":
+                if is_ok:
+                    messages.success(request, f"Availability Check Passed: {reason}")
+                else:
+                    messages.error(request, f"Availability Conflict: {reason}")
             else:
-                messages.success(
-                    request,
-                    f"Care request sent to {sitter.profile.user.username}.",
-                )
-                return redirect("care_request_list")
+                try:
+                    parent_profile.request_babysitter(
+                        sitter=sitter,
+                        care_date=care_date,
+                        start_time=start_time,
+                        end_time=end_time,
+                        notes=form.cleaned_data["notes"].strip(),
+                    )
+                except ValueError as exc:
+                    messages.error(request, f"Cannot send request: {exc}")
+                else:
+                    messages.success(
+                        request,
+                        f"Care request sent to {sitter.profile.user.username}. ({reason})",
+                    )
+                    return redirect("care_request_list")
     else:
         form = CareRequestForm()
 
@@ -549,6 +566,8 @@ def care_request_create_view(request, sitter_id):
             "profile": profile,
             "parent_profile": parent_profile,
             "availability_map": sitter.get_availability_map(),
+            "approved_bookings": approved_bookings,
+            "availability_check": availability_check,
         },
     )
 
@@ -647,6 +666,8 @@ def job_delete_view(request, job_id):
     listing.delete()
     messages.info(request, f"Listing '{title}' has been deleted.")
     return redirect("job_list")
+
+
 
 def home_test(request):
     return render(request, "care_app/home.html")

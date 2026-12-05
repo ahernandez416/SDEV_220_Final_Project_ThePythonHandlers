@@ -144,7 +144,11 @@ class ParentProfile(models.Model):
         end_time,
         notes: str = "",
     ) -> "CareRequest":
-        request_obj = CareRequest(
+        is_ok, reason = sitter.explain_availability(care_date, start_time, end_time)
+        if not is_ok:
+            raise ValueError(reason)
+
+        return CareRequest.objects.create(
             parent=self,
             sitter=sitter,
             care_date=care_date,
@@ -152,12 +156,6 @@ class ParentProfile(models.Model):
             end_time=end_time,
             notes=notes,
         )
-        if request_obj.has_availability_conflict():
-            raise ValueError(
-                f"{sitter.profile.user.username} is not available for that date/time slot."
-            )
-        request_obj.save()
-        return request_obj
 
     def __str__(self) -> str:
         return f"Parent: {self.profile.user.username}"
@@ -227,6 +225,51 @@ class BabysitterProfile(models.Model):
             sitter=self,
             cover_note=cover_note,
         )
+
+    def explain_availability(self, care_date, start_time, end_time) -> tuple[bool, str]:
+        """
+        Returns (is_available, human_readable_reason) so the UI and demo can
+        show the exact step that passed or failed.
+        """
+        if not self.is_available:
+            return False, f"{self.profile.user.username} is currently marked as Unavailable."
+
+        availability = self.get_availability_map()
+        weekday = care_date.strftime("%A")
+
+        if availability:
+            window = availability.get(weekday)
+            if not window or len(window) != 2:
+                return False, f"{self.profile.user.username} does not have hours listed for {weekday}."
+            avail_start, avail_end = tuple(window)
+            req_start = start_time.strftime("%H:%M")
+            req_end = end_time.strftime("%H:%M")
+            if not (avail_start <= req_start and req_end <= avail_end):
+                return (
+                    False,
+                    f"Requested time ({req_start}–{req_end}) is outside {weekday} hours ({avail_start}–{avail_end}).",
+                )
+
+        overlapping = CareRequest.objects.filter(
+            sitter=self,
+            care_date=care_date,
+            status="APPROVED",
+            start_time__lt=end_time,
+            end_time__gt=start_time,
+        ).first()
+        if overlapping:
+            return (
+                False,
+                f"Conflicts with an already approved booking on {care_date} "
+                f"({overlapping.start_time.strftime('%H:%M')}–{overlapping.end_time.strftime('%H:%M')}).",
+            )
+
+        schedule_note = (
+            f"{weekday} window {availability[weekday][0]}–{availability[weekday][1]}"
+            if availability and weekday in availability
+            else "open/flexible schedule"
+        )
+        return True, f"Available on {care_date} ({schedule_note}, no conflicting bookings)."
 
     def __str__(self) -> str:
         return f"Babysitter: {self.profile.user.username}"
@@ -370,3 +413,4 @@ class CareRequest(models.Model):
             f"Request: {self.parent.profile.user.username} -> "
             f"{self.sitter.profile.user.username} on {self.care_date}"
         )
+
