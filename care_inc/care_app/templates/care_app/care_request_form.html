@@ -38,6 +38,10 @@
     {% endif %}
   </div>
 
+  {% if sitter_calendar %}
+    {% include "care_app/_sitter_calendar.html" with cal=sitter_calendar %}
+  {% endif %}
+
   {% if availability_check %}
     <div class="card" style="margin-bottom: 1.25rem;">
       <strong>Result:</strong> {{ availability_check.reason }}

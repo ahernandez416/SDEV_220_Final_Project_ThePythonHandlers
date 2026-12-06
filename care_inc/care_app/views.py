@@ -11,6 +11,8 @@ from django.db.models import Q
 from django.db import IntegrityError
 from django.views.decorators.http import require_POST
 from django.contrib.auth.models import User
+import calendar
+from datetime import date
 
 
 class CareLoginView(LoginView):
@@ -54,15 +56,33 @@ def register_view(request):
 @login_required
 def profile_view(request):
     profile = getattr(request.user, "profile", None)
-    parent_profile = ParentProfile.objects.filter(profile=profile).first() if profile else None
+    parent_profile = (
+        ParentProfile.objects.filter(profile=profile).first() if profile else None
+    )
     sitter_profile = (
         BabysitterProfile.objects.filter(profile=profile).first() if profile else None
+    )
+
+    year, month = _parse_year_month(request)
+    sitter_calendar = (
+        _build_sitter_calendar_context(sitter_profile, year, month)
+        if sitter_profile
+        else None
     )
 
     context = {
         "profile": profile,
         "parent_profile": parent_profile,
         "sitter_profile": sitter_profile,
+        "sitter_calendar": sitter_calendar,
+        "qualifications": (
+            sitter_profile.get_qualifications_list() if sitter_profile else []
+        ),
+        "preferred_qualifications": (
+            parent_profile.get_preferred_qualifications_list()
+            if parent_profile
+            else []
+        ),
         "suggested_sitters": (
             parent_profile.get_suggested_sitters() if parent_profile else []
         ),
@@ -244,6 +264,14 @@ def _get_user_role_profiles(user):
         BabysitterProfile.objects.filter(profile=profile).first() if profile else None
     )
     return profile, parent_profile, sitter_profile
+
+def _parse_year_month(request):
+    try:
+        year = int(request.GET.get("year")) if request.GET.get("year") else None
+        month = int(request.GET.get("month")) if request.GET.get("month") else None
+    except ValueError:
+        year, month = None, None
+    return year, month
 
 @login_required
 def job_list_view(request):
@@ -493,6 +521,20 @@ def care_request_list_view(request):
         else BabysitterProfile.objects.none()
     )
 
+    year, month = _parse_year_month(request)
+    selected_sitter = None
+    sitter_calendar = None
+    if parent_profile and available_sitters.exists():
+        selected_id = request.GET.get("sitter")
+        if selected_id and selected_id.isdigit():
+            selected_sitter = available_sitters.filter(pk=int(selected_id)).first()
+        if not selected_sitter:
+            selected_sitter = available_sitters.first()
+        if selected_sitter:
+            sitter_calendar = _build_sitter_calendar_context(
+                selected_sitter, year, month
+            )
+
     return render(
         request,
         "care_app/care_request_list.html",
@@ -503,6 +545,8 @@ def care_request_list_view(request):
             "sent_requests": sent_requests,
             "received_requests": received_requests,
             "available_sitters": available_sitters,
+            "selected_sitter": selected_sitter,
+            "sitter_calendar": sitter_calendar,
         },
     )
 
@@ -557,6 +601,9 @@ def care_request_create_view(request, sitter_id):
     else:
         form = CareRequestForm()
 
+    year, month = _parse_year_month(request)
+    sitter_calendar = _build_sitter_calendar_context(sitter, year, month)
+
     return render(
         request,
         "care_app/care_request_form.html",
@@ -568,6 +615,7 @@ def care_request_create_view(request, sitter_id):
             "availability_map": sitter.get_availability_map(),
             "approved_bookings": approved_bookings,
             "availability_check": availability_check,
+            "sitter_calendar": sitter_calendar,
         },
     )
 
@@ -613,7 +661,6 @@ def member_detail_view(request, user_id):
     target_profile = get_object_or_404(
         UserProfile.objects.select_related("user"), user=target_user
     )
-
     target_parent = (
         ParentProfile.objects.filter(profile=target_profile).first()
         if target_profile.role == "PARENT"
@@ -624,7 +671,12 @@ def member_detail_view(request, user_id):
         if target_profile.role == "BABYSITTER"
         else None
     )
-
+    year, month = _parse_year_month(request)
+    sitter_calendar = (
+        _build_sitter_calendar_context(target_sitter, year, month)
+        if target_sitter
+        else None
+    )
     qualifications = (
         target_sitter.get_qualifications_list() if target_sitter else []
     )
@@ -646,6 +698,7 @@ def member_detail_view(request, user_id):
             "target_profile": target_profile,
             "target_parent": target_parent,
             "target_sitter": target_sitter,
+            "sitter_calendar": sitter_calendar,
             "qualifications": qualifications,
             "preferred_qualifications": preferred_qualifications,
             "availability_map": availability_map,
@@ -667,7 +720,120 @@ def job_delete_view(request, job_id):
     messages.info(request, f"Listing '{title}' has been deleted.")
     return redirect("job_list")
 
+WEEKDAYS_ORDER = [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday",
+]
 
+def _build_sitter_calendar_context(sitter: BabysitterProfile, year: int | None = None, month: int | None = None) -> dict:
+    today = date.today()
+    target_year = year or today.year
+    target_month = month or today.month
+    if target_month < 1 or target_month > 12:
+        target_year, target_month = today.year, today.month
+
+    availability_map = sitter.get_availability_map()
+    has_custom_hours = bool(availability_map)
+
+    # Weekly time-of-day rows (Monday -> Sunday)
+    weekly_rows = []
+    for day_name in WEEKDAYS_ORDER:
+        window = availability_map.get(day_name)
+        if not sitter.is_available:
+            status_label = "Unavailable"
+            hours_label = "Off"
+        elif not has_custom_hours:
+            status_label = "Available"
+            hours_label = "Flexible / Open Hours"
+        elif window and len(window) == 2:
+            status_label = "Available"
+            hours_label = f"{window[0]} – {window[1]}"
+        else:
+            status_label = "Off"
+            hours_label = "Not Scheduled"
+
+        weekly_rows.append(
+            {
+                "day": day_name,
+                "status": status_label,
+                "hours": hours_label,
+            }
+        )
+
+    # Approved bookings for this month so booked days show clearly
+    approved_dates = set(
+        CareRequest.objects.filter(
+            sitter=sitter,
+            status="APPROVED",
+            care_date__year=target_year,
+            care_date__month=target_month,
+        ).values_list("care_date", flat=True)
+    )
+
+    # Monthly calendar grid (Sunday-first weeks)
+    cal = calendar.Calendar(firstweekday=6)
+    month_weeks = []
+    for week in cal.monthdatescalendar(target_year, target_month):
+        week_cells = []
+        for cell_date in week:
+            in_month = cell_date.month == target_month
+            weekday_name = cell_date.strftime("%A")
+            window = availability_map.get(weekday_name)
+
+            if not in_month:
+                state = "outside"
+                note = ""
+            elif not sitter.is_available:
+                state = "unavailable"
+                note = "Unavailable"
+            elif cell_date in approved_dates:
+                state = "booked"
+                note = "Booked"
+            elif not has_custom_hours:
+                state = "available"
+                note = "Open"
+            elif window and len(window) == 2:
+                state = "available"
+                note = f"{window[0]}–{window[1]}"
+            else:
+                state = "off"
+                note = "Off"
+
+            week_cells.append(
+                {
+                    "date": cell_date,
+                    "day_num": cell_date.day,
+                    "in_month": in_month,
+                    "is_today": cell_date == today,
+                    "state": state,
+                    "note": note,
+                }
+            )
+        month_weeks.append(week_cells)
+
+    # Previous / Next month navigation values
+    prev_month = 12 if target_month == 1 else target_month - 1
+    prev_year = target_year - 1 if target_month == 1 else target_year
+    next_month = 1 if target_month == 12 else target_month + 1
+    next_year = target_year + 1 if target_month == 12 else target_year
+
+    return {
+        "calendar_sitter": sitter,
+        "month_name": f"{calendar.month_name[target_month]} {target_year}",
+        "target_year": target_year,
+        "target_month": target_month,
+        "prev_year": prev_year,
+        "prev_month": prev_month,
+        "next_year": next_year,
+        "next_month": next_month,
+        "weekly_rows": weekly_rows,
+        "month_weeks": month_weeks,
+    }
 
 def home_test(request):
     return render(request, "care_app/home.html")

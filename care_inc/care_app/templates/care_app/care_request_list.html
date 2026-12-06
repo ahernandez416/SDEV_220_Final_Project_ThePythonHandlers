@@ -19,7 +19,10 @@
                 <strong>{{ sitter.profile.user.username }}</strong>
               </a>
               &mdash; ${{ sitter.hourly_rate }}/hr &bull; {{ sitter.profile.get_full_location }}
-              <a href="{% url 'care_request_create' sitter_id=sitter.pk %}" class="btn btn-primary" style="margin-left: 0.5rem;">
+              <a href="{% url 'care_request_list' %}?sitter={{ sitter.pk }}" class="btn btn-secondary" style="margin-left: 0.5rem;">
+                View Calendar
+              </a>
+              <a href="{% url 'care_request_create' sitter_id=sitter.pk %}" class="btn btn-primary" style="margin-left: 0.25rem;">
                 Request Care
               </a>
             </li>
@@ -30,6 +33,10 @@
       {% endif %}
     </div>
 
+    {% if sitter_calendar %}
+      {% include "care_app/_sitter_calendar.html" with cal=sitter_calendar cal_sitter_param=selected_sitter.pk %}
+    {% endif %}
+
     <div class="card">
       <h2>Sent Care Requests ({{ sent_requests|length }})</h2>
       {% if sent_requests %}
@@ -37,7 +44,7 @@
           {% for req in sent_requests %}
             <li style="margin-bottom: 1rem;">
               <a href="{% url 'member_detail' user_id=req.sitter.profile.user.pk %}">
-                <strong>{{ sitter.profile.user.username }}</strong>
+                <strong>{{ req.sitter.profile.user.username }}</strong>
               </a>
               &mdash; Status: <strong>{{ req.get_status_display }}</strong>
               <div>

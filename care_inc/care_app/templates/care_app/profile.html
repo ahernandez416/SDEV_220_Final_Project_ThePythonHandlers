@@ -4,45 +4,97 @@
 
 {% block content %}
   <div class="page-header">
-    <h1>Account Profile</h1>
+    <h1>
+      {% if request.user.first_name or request.user.last_name %}
+        {{ request.user.first_name }} {{ request.user.last_name }} ({{ request.user.username }})
+      {% else %}
+        {{ request.user.username }}
+      {% endif %}
+    </h1>
     <p>
       Role: <strong>{{ profile.get_role_display }}</strong> &bull;
       Location: <strong>{{ profile.get_full_location }}</strong>
     </p>
   </div>
-  <div class="card" style="margin-bottom: 1rem;">
+
+  <div class="card" style="margin-bottom: 1.25rem;">
     <a href="{% url 'profile_edit' %}" class="btn btn-primary">Edit Profile</a>
     <a href="{% url 'account_delete' %}" class="btn btn-secondary">Delete Account</a>
     <a href="{% url 'directory_search' %}" class="btn btn-secondary">Browse Accounts</a>
   </div>
 
+  <div class="card" style="margin-bottom: 1.25rem;">
+    <h2>Contact &amp; Account Info</h2>
+    <p><strong>Username:</strong> {{ request.user.username }}</p>
+    <p>
+      <strong>Full Name:</strong>
+      {% if request.user.first_name or request.user.last_name %}
+        {{ request.user.first_name }} {{ request.user.last_name }}
+      {% else %}
+        Not provided
+      {% endif %}
+    </p>
+    <p><strong>Email:</strong> {{ request.user.email|default:"Not provided" }}</p>
+    <p><strong>Phone:</strong> {{ profile.phone_number|default:"Not provided" }}</p>
+    <p><strong>Location:</strong> {{ profile.get_full_location }}</p>
+    <p><strong>Bio:</strong> {{ profile.bio|default:"No bio added yet." }}</p>
+  </div>
+
   {% if parent_profile %}
-    <div class="card">
+    <div class="card" style="margin-bottom: 1.25rem;">
       <h2>Parent Workspace</h2>
-      <p>Children count: <strong>{{ parent_profile.children_count }}</strong></p>
-      <p>Preferred qualifications: {{ parent_profile.get_preferred_qualifications_list|join:", "|default:"None specified" }}</p>
+      <p><strong>Children Count:</strong> {{ parent_profile.children_count }}</p>
+      <p>
+        <strong>Preferred Qualifications:</strong>
+        {{ preferred_qualifications|join:", "|default:"None specified" }}
+      </p>
+      <p><strong>Care Notes:</strong> {{ parent_profile.care_notes|default:"No care notes added yet." }}</p>
+
       <h3>Suggested Local Babysitters ({{ suggested_sitters|length }})</h3>
       <ul>
         {% for item in suggested_sitters %}
-          <li>{{ item.sitter.profile.user.username }} &mdash; Score {{ item.match_score }} ({{ item.location_match }})</li>
+          <li>
+            <a href="{% url 'member_detail' user_id=item.sitter.profile.user.pk %}">
+              <strong>{{ item.sitter.profile.user.username }}</strong>
+            </a>
+            &mdash; Score {{ item.match_score }} ({{ item.location_match }})
+          </li>
         {% empty %}
           <li>No matching babysitters found in your area yet.</li>
         {% endfor %}
       </ul>
     </div>
   {% elif sitter_profile %}
-    <div class="card">
+    <div class="card" style="margin-bottom: 1.25rem;">
       <h2>Babysitter Workspace</h2>
-      <p>Experience: <strong>{{ sitter_profile.years_experience }} years</strong> &bull; Rate: <strong>${{ sitter_profile.hourly_rate }}/hr</strong></p>
-      <p>Qualifications: {{ sitter_profile.get_qualifications_list|join:", "|default:"None listed" }}</p>
+      <p>
+        <strong>Availability Status:</strong>
+        {% if sitter_profile.is_available %}Available{% else %}Currently Unavailable{% endif %}
+      </p>
+      <p>
+        <strong>Experience:</strong> {{ sitter_profile.years_experience }} year{{ sitter_profile.years_experience|pluralize }} &bull;
+        <strong>Hourly Rate:</strong> ${{ sitter_profile.hourly_rate }}/hr
+      </p>
+      <p>
+        <strong>Qualifications:</strong>
+        {{ qualifications|join:", "|default:"None listed" }}
+      </p>
+
       <h3>Open Job Listings ({{ open_listings|length }})</h3>
       <ul>
         {% for job in open_listings %}
-          <li>{{ job.title }} ({{ job.care_date }}, {{ job.location_zip }})</li>
+          <li>
+            <a href="{% url 'job_detail' job_id=job.pk %}"><strong>{{ job.title }}</strong></a>
+            ({{ job.care_date }}, {{ job.location_zip }})
+          </li>
         {% empty %}
           <li>No open job listings right now.</li>
         {% endfor %}
       </ul>
     </div>
+
+    {% if sitter_calendar %}
+      {% include "care_app/_sitter_calendar.html" with cal=sitter_calendar %}
+    {% endif %}
   {% endif %}
 {% endblock %}

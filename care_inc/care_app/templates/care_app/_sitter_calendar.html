@@ -1,0 +1,71 @@
+<div class="card" style="margin-bottom: 1.25rem;">
+  <h2>Availability Calendar &mdash; {{ cal.calendar_sitter.profile.user.username }}</h2>
+  <p>
+    Overall Status:
+    <strong>{% if cal.calendar_sitter.is_available %}Available{% else %}Currently Unavailable{% endif %}</strong>
+  </p>
+
+  <h3>Weekly Time-of-Day Schedule</h3>
+  <table style="width: 100%; border-collapse: collapse; margin-bottom: 1.25rem;">
+    <thead>
+      <tr>
+        <th style="text-align: left; border-bottom: 1px solid #ccc; padding: 0.4rem;">Day of Week</th>
+        <th style="text-align: left; border-bottom: 1px solid #ccc; padding: 0.4rem;">Status</th>
+        <th style="text-align: left; border-bottom: 1px solid #ccc; padding: 0.4rem;">Available Hours</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in cal.weekly_rows %}
+        <tr>
+          <td style="padding: 0.4rem; border-bottom: 1px solid #eee;"><strong>{{ row.day }}</strong></td>
+          <td style="padding: 0.4rem; border-bottom: 1px solid #eee;">{{ row.status }}</td>
+          <td style="padding: 0.4rem; border-bottom: 1px solid #eee;">{{ row.hours }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+    <h3 style="margin: 0;">Monthly Availability ({{ cal.month_name }})</h3>
+    <div>
+      <a href="?year={{ cal.prev_year }}&month={{ cal.prev_month }}{% if cal_sitter_param %}&sitter={{ cal_sitter_param }}{% endif %}" class="btn btn-secondary">&laquo; Prev</a>
+      <a href="?year={{ cal.next_year }}&month={{ cal.next_month }}{% if cal_sitter_param %}&sitter={{ cal_sitter_param }}{% endif %}" class="btn btn-secondary">Next &raquo;</a>
+    </div>
+  </div>
+
+  <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
+    <thead>
+      <tr>
+        <th style="border: 1px solid #ccc; padding: 0.35rem;">Sun</th>
+        <th style="border: 1px solid #ccc; padding: 0.35rem;">Mon</th>
+        <th style="border: 1px solid #ccc; padding: 0.35rem;">Tue</th>
+        <th style="border: 1px solid #ccc; padding: 0.35rem;">Wed</th>
+        <th style="border: 1px solid #ccc; padding: 0.35rem;">Thu</th>
+        <th style="border: 1px solid #ccc; padding: 0.35rem;">Fri</th>
+        <th style="border: 1px solid #ccc; padding: 0.35rem;">Sat</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for week in cal.month_weeks %}
+        <tr>
+          {% for cell in week %}
+            <td class="calendar-day
+              {% if not cell.in_month %}calendar-day-outside
+              {% elif cell.state == 'available' %}calendar-day-available
+              {% elif cell.state == 'booked' %}calendar-day-booked
+              {% else %}calendar-day-unavailable{% endif %}"
+              style="border: 1px solid #ccc; padding: 0.4rem; vertical-align: top; height: 4.2rem;">
+              <div><strong>{{ cell.day_num }}</strong>{% if cell.is_today %} (Today){% endif %}</div>
+              {% if cell.in_month %}
+                <small>{{ cell.note }}</small>
+              {% endif %}
+            </td>
+          {% endfor %}
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p style="margin-top: 0.5rem; font-size: 0.9rem;">
+    Legend: <strong>Green</strong> = Available &bull; <strong>Amber</strong> = Booked (Approved Request) &bull; <strong>Red</strong> = Off / Unavailable
+  </p>
+</div>

@@ -266,3 +266,20 @@ a:hover {
   gap: 1rem;
   flex-wrap: wrap;
 }
+
+.calendar-day-outside {
+  background: #f6f6f6;
+  color: #999;
+}
+
+.calendar-day-available {
+  background: #eaf8ee;
+}
+
+.calendar-day-booked {
+  background: #fff4e5;
+}
+
+.calendar-day-unavailable {
+  background: #fbeaea;
+}

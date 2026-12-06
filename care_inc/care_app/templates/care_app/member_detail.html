@@ -51,21 +51,16 @@
         <p><strong>Qualifications / Certifications:</strong> None listed</p>
       {% endif %}
 
-      {% if availability_map %}
-        <h3>Weekly Availability</h3>
-        <ul>
-          {% for day, window in availability_map.items %}
-            <li><strong>{{ day }}:</strong> {{ window.0 }} &ndash; {{ window.1 }}</li>
-          {% endfor %}
-        </ul>
-      {% endif %}
-
       {% if parent_profile %}
         <a href="{% url 'care_request_create' sitter_id=target_sitter.pk %}" class="btn btn-primary">
           Request Care
         </a>
       {% endif %}
     </div>
+
+    {% if sitter_calendar %}
+      {% include "care_app/_sitter_calendar.html" with cal=sitter_calendar %}
+    {% endif %}
   {% endif %}
 
   {% if target_parent %}
