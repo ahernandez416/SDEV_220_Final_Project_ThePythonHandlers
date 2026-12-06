@@ -102,9 +102,43 @@
           {{ form.qualifications_csv }}
         </div>
         <div class="form-group">
-          <label for="{{ form.availability_json.id_for_label }}">Weekly Availability (JSON)</label>
-          {{ form.availability_json }}
-        </div>
+            <label><strong>Weekly Availability</strong></label>
+            <div>
+              <strong>Monday:</strong>
+              {{ form.monday_start.label_tag }} {{ form.monday_start }} {{ form.monday_start.errors }}
+              {{ form.monday_end.label_tag }} {{ form.monday_end }} {{ form.monday_end.errors }}
+            </div>
+            <div>
+              <strong>Tuesday:</strong>
+              {{ form.tuesday_start.label_tag }} {{ form.tuesday_start }} {{ form.tuesday_start.errors }}
+              {{ form.tuesday_end.label_tag }} {{ form.tuesday_end }} {{ form.tuesday_end.errors }}
+            </div>
+            <div>
+              <strong>Wednesday:</strong>
+              {{ form.wednesday_start.label_tag }} {{ form.wednesday_start }} {{ form.wednesday_start.errors }}
+              {{ form.wednesday_end.label_tag }} {{ form.wednesday_end }} {{ form.wednesday_end.errors }}
+            </div>
+            <div>
+              <strong>Thursday:</strong>
+              {{ form.thursday_start.label_tag }} {{ form.thursday_start }} {{ form.thursday_start.errors }}
+              {{ form.thursday_end.label_tag }} {{ form.thursday_end }} {{ form.thursday_end.errors }}
+            </div>
+            <div>
+              <strong>Friday:</strong>
+              {{ form.friday_start.label_tag }} {{ form.friday_start }} {{ form.friday_start.errors }}
+              {{ form.friday_end.label_tag }} {{ form.friday_end }} {{ form.friday_end.errors }}
+            </div>
+            <div>
+              <strong>Saturday:</strong>
+              {{ form.saturday_start.label_tag }} {{ form.saturday_start }} {{ form.saturday_start.errors }}
+              {{ form.saturday_end.label_tag }} {{ form.saturday_end }} {{ form.saturday_end.errors }}
+            </div>
+            <div>
+              <strong>Sunday:</strong>
+              {{ form.sunday_start.label_tag }} {{ form.sunday_start }} {{ form.sunday_start.errors }}
+              {{ form.sunday_end.label_tag }} {{ form.sunday_end }} {{ form.sunday_end.errors }}
+            </div>
+          </div>
       </fieldset>
 
       <div class="form-group">

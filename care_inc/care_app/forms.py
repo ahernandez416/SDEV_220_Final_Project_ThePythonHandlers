@@ -1,7 +1,85 @@
+import json
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
-from .models import BabysitterProfile, ParentProfile, UserProfile, JobApplication, JobListing, CareRequest
+from .models import (
+    BabysitterProfile,
+    CareRequest,
+    JobApplication,
+    JobListing,
+    ParentProfile,
+    UserProfile,
+)
+
+DAYS_OF_WEEK = [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday",
+]
+
+
+def _add_weekday_time_fields(form_obj):
+    for day in DAYS_OF_WEEK:
+        key = day.lower()
+        form_obj.fields[f"{key}_start"] = forms.TimeField(
+            required=False,
+            widget=forms.TimeInput(attrs={"type": "time"}),
+            label=f"{day} Start",
+        )
+        form_obj.fields[f"{key}_end"] = forms.TimeField(
+            required=False,
+            widget=forms.TimeInput(attrs={"type": "time"}),
+            label=f"{day} End",
+        )
+
+
+def _populate_weekday_initials(initial_dict, raw_json_str):
+    if not raw_json_str:
+        return
+    try:
+        parsed = json.loads(raw_json_str)
+    except (ValueError, TypeError):
+        return
+    if not isinstance(parsed, dict):
+        return
+
+    for day in DAYS_OF_WEEK:
+        window = parsed.get(day)
+        if isinstance(window, (list, tuple)) and len(window) == 2:
+            key = day.lower()
+            initial_dict[f"{key}_start"] = window[0]
+            initial_dict[f"{key}_end"] = window[1]
+
+
+def _build_availability_json_from_cleaned(form_obj, cleaned_data) -> str:
+    schedule = {}
+    for day in DAYS_OF_WEEK:
+        key = day.lower()
+        start_val = cleaned_data.get(f"{key}_start")
+        end_val = cleaned_data.get(f"{key}_end")
+
+        if bool(start_val) != bool(end_val):
+            form_obj.add_error(
+                f"{key}_end" if start_val else f"{key}_start",
+                f"Provide both a start and end time for {day}, or leave both blank.",
+            )
+        elif start_val and end_val:
+            if start_val >= end_val:
+                form_obj.add_error(
+                    f"{key}_end",
+                    f"{day} end time must be after start time.",
+                )
+            else:
+                schedule[day] = [
+                    start_val.strftime("%H:%M"),
+                    end_val.strftime("%H:%M"),
+                ]
+    return json.dumps(schedule)
+
 
 class CareUserRegistrationForm(UserCreationForm):
     email = forms.EmailField(required=True)
@@ -29,11 +107,6 @@ class CareUserRegistrationForm(UserCreationForm):
         max_digits=6, decimal_places=2, min_value=0, initial=15.00, required=False
     )
     qualifications_csv = forms.CharField(max_length=255, required=False)
-    availability_json = forms.CharField(
-        widget=forms.Textarea(attrs={"rows": 2}),
-        initial="{}",
-        required=False,
-    )
 
     class Meta:
         model = User
@@ -51,6 +124,10 @@ class CareUserRegistrationForm(UserCreationForm):
             "password1",
             "password2",
         ]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _add_weekday_time_fields(self)
 
     def clean_postal_code(self) -> str:
         postal = self.cleaned_data.get("postal_code", "").strip()
@@ -74,6 +151,10 @@ class CareUserRegistrationForm(UserCreationForm):
                 self.add_error(
                     "hourly_rate", "Hourly rate must be greater than $0.00."
                 )
+
+        cleaned_data["availability_json"] = _build_availability_json_from_cleaned(
+            self, cleaned_data
+        )
         return cleaned_data
 
     def save(self, commit: bool = True) -> User:
@@ -115,12 +196,13 @@ class CareUserRegistrationForm(UserCreationForm):
                     qualifications_csv=self.cleaned_data.get(
                         "qualifications_csv", ""
                     ).strip(),
-                    availability_json=(
-                        self.cleaned_data.get("availability_json") or "{}"
-                    ).strip(),
+                    availability_json=self.cleaned_data.get(
+                        "availability_json", "{}"
+                    ),
                     is_available=True,
                 )
         return user
+
 
 class ProfileUpdateForm(forms.Form):
     first_name = forms.CharField(max_length=150, required=False)
@@ -146,9 +228,6 @@ class ProfileUpdateForm(forms.Form):
         max_digits=6, decimal_places=2, min_value=0, required=False
     )
     qualifications_csv = forms.CharField(max_length=255, required=False)
-    availability_json = forms.CharField(
-        widget=forms.Textarea(attrs={"rows": 2}), required=False
-    )
     is_available = forms.BooleanField(required=False)
 
     def __init__(self, *args, user: User, profile: UserProfile, **kwargs):
@@ -184,13 +263,16 @@ class ProfileUpdateForm(forms.Form):
                         "years_experience": self.sitter_profile.years_experience,
                         "hourly_rate": self.sitter_profile.hourly_rate,
                         "qualifications_csv": self.sitter_profile.qualifications_csv,
-                        "availability_json": self.sitter_profile.availability_json,
                         "is_available": self.sitter_profile.is_available,
                     }
+                )
+                _populate_weekday_initials(
+                    initial, self.sitter_profile.availability_json
                 )
             kwargs["initial"] = initial
 
         super().__init__(*args, **kwargs)
+        _add_weekday_time_fields(self)
 
     def clean_postal_code(self) -> str:
         postal = self.cleaned_data.get("postal_code", "").strip()
@@ -212,6 +294,10 @@ class ProfileUpdateForm(forms.Form):
                 self.add_error(
                     "hourly_rate", "Hourly rate must be greater than $0.00."
                 )
+
+        cleaned_data["availability_json"] = _build_availability_json_from_cleaned(
+            self, cleaned_data
+        )
         return cleaned_data
 
     def save(self) -> User:
@@ -243,15 +329,17 @@ class ProfileUpdateForm(forms.Form):
             self.sitter_profile.qualifications_csv = self.cleaned_data.get(
                 "qualifications_csv", ""
             ).strip()
-            self.sitter_profile.availability_json = (
-                self.cleaned_data.get("availability_json") or "{}"
-            ).strip()
+            if self.cleaned_data.get("availability_json") != "{}":
+                self.sitter_profile.availability_json = self.cleaned_data[
+                    "availability_json"
+                ]
             self.sitter_profile.is_available = bool(
                 self.cleaned_data.get("is_available")
             )
             self.sitter_profile.save()
 
         return self.user
+
 
 class JobListingForm(forms.ModelForm):
     class Meta:
@@ -279,6 +367,7 @@ class JobListingForm(forms.ModelForm):
             self.add_error("end_time", "End time must be after start time.")
         return cleaned_data
 
+
 class JobApplicationForm(forms.ModelForm):
     class Meta:
         model = JobApplication
@@ -291,6 +380,7 @@ class JobApplicationForm(forms.ModelForm):
                 }
             ),
         }
+
 
 class CareRequestForm(forms.ModelForm):
     class Meta:

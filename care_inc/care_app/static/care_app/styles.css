@@ -267,6 +267,7 @@ a:hover {
   flex-wrap: wrap;
 }
 
+/* Calendar */
 .calendar-day-outside {
   background: #f6f6f6;
   color: #999;
