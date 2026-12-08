@@ -3,13 +3,57 @@
 {% block title %}Welcome | Care Inc.{% endblock %}
 
 {% block content %}
-  <div class="page-header">
-    <h1>Find Reliable Care Near You</h1>
-    <p>Browse local babysitter opportunities, manage care requests, and update your family or sitter profile.</p>
-  </div>
+{% block content %}
 
-  <div class="card">
-    <h2>Getting Started</h2>
-    <p>Create an account as a parent to post care jobs or request sitters, or register as a babysitter to share your availability and qualifications.</p>
-  </div>
+<section class="hero">
+
+    <div class="hero-text">
+        <h1>Reliable Childcare For Busy Families.</h1>
+
+        <p>
+            Find trusted babysitters, post care requests,
+            and connect with caregivers in your local area.
+        </p>
+
+        <a href="{% url 'register' %}" class="btn btn-primary">
+            Get Started
+        </a>
+    </div>
+
+    <div class="hero-image">
+        <img src="https://images.unsplash.com/photo-1516627145497-ae6968895b74?w=800"
+             alt="Family and child">
+    </div>
+
+</section>
+
+<section class="features">
+
+    <div class="feature-card">
+        <h2>For Parents</h2>
+        <p>
+            Search for babysitters and submit care requests
+            when you need help.
+        </p>
+    </div>
+
+    <div class="feature-card">
+        <h2>For Sitters</h2>
+        <p>
+            Build your profile, share your experience,
+            and connect with local families.
+        </p>
+    </div>
+
+    <div class="feature-card">
+        <h2>Safe & Easy</h2>
+        <p>
+            Manage schedules, requests, and communication
+            all in one place.
+        </p>
+    </div>
+
+</section>
+
+{% endblock %}
 {% endblock %}
