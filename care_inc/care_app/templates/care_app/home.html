@@ -6,10 +6,33 @@
   <div class="page-header">
     <h1>Find Reliable Care Near You</h1>
     <p>Browse local babysitter opportunities, manage care requests, and update your family or sitter profile.</p>
+    <div class="hero-actions">
+    <a href="{% url 'directory_search' %}" class="btn">
+        Find Care
+    </a>
+
+    <a href="{% url 'register' %}" class="btn btn-secondary">
+        Become a Sitter
+    </a>
+    </div>
   </div>
 
-  <div class="card">
-    <h2>Getting Started</h2>
-    <p>Create an account as a parent to post care jobs or request sitters, or register as a babysitter to share your availability and qualifications.</p>
-  </div>
+  <div class="home-cards">
+
+    <a href="{% url 'directory_search' %}" class="card card-link">
+        <h2>👨‍👩‍👧 Parents</h2>
+        <p>Find trusted caregivers and post care requests.</p>
+    </a>
+
+    <a href="{% url 'sitter_list' %}" class="card card-link">
+        <h2>🧑‍🍼 Sitters</h2>
+        <p>Create a profile and discover local babysitting jobs.</p>
+    </a>
+
+    <a href="{% url 'care_request_list' %}" class="card card-link">
+        <h2>📅 Care Requests</h2>
+        <p>Manage care needs and connect with caregivers.</p>
+    </a>
+
+</div>
 {% endblock %}
